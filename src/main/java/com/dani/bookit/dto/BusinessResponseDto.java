@@ -20,5 +20,6 @@ public class BusinessResponseDto {
     private Boolean active;
     private Long ownerId;
     private String ownerName;
+    private String slug;
 
 }

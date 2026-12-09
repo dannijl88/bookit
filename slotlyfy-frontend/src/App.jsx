@@ -29,6 +29,8 @@ export default function App() {
             <Route element={<Layout />}>
               <Route index element={<HomePage />} />
               <Route path="businesses" element={<BusinessListPage />} />
+              <Route path="negocio/:slug" element={<BusinessDetailPage />} />
+              {/* Se conserva el enlace antiguo por id para no romper URLs. */}
               <Route path="businesses/:businessId" element={<BusinessDetailPage />} />
 
               <Route element={<GuestRoute />}>

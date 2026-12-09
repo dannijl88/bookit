@@ -53,6 +53,24 @@ export async function getBusiness(businessId) {
   return data
 }
 
+/**
+ * GET /api/public/businesses/{slug}. Público: ficha por enlace estable.
+ * Responde 404 si el negocio no existe o está desactivado.
+ */
+export async function getBusinessBySlug(slug) {
+  const { data } = await http.get(`/api/public/businesses/${slug}`)
+  return data
+}
+
+/**
+ * PATCH /api/businesses/{id}. Sólo el propietario. Si `slug` va null o vacío,
+ * el backend conserva el enlace actual.
+ */
+export async function updateBusiness(businessId, payload) {
+  const { data } = await http.patch(`/api/businesses/${businessId}`, payload)
+  return data
+}
+
 export async function getBusinessServices(businessId) {
   const { data } = await http.get(`/api/businesses/${businessId}/services`)
   return Array.isArray(data) ? data : []

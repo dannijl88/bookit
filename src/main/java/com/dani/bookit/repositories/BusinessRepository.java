@@ -13,6 +13,9 @@ public interface BusinessRepository extends JpaRepository<Business, Long> {
 
     List<Business> findByOwner(User owner);
     List<Business> findByCategory(String category);
+    java.util.Optional<Business> findBySlug(String slug);
+    boolean existsBySlug(String slug);
+    boolean existsBySlugAndIdNot(String slug, Long id);
 
     /**
      * Negocios activos de una categoría, comparando sin distinguir mayúsculas

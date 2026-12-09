@@ -45,4 +45,11 @@ public class Business {
     @JoinColumn(name = "owner_id")
     private User owner;
 
+    /**
+     * Enlace público estable. No se regenera al renombrar el negocio; solo
+     * cambia cuando el propietario lo edita explícitamente.
+     */
+    @Column(nullable = false, unique = true, length = 80)
+    private String slug;
+
 }

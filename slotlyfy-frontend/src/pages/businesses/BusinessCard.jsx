@@ -5,6 +5,7 @@ import { buttonClasses } from '../../components/ui/Button'
 
 export default function BusinessCard({ business }) {
   const meta = getCategoryMeta(business.category)
+  const detailPath = business.slug ? `/negocio/${business.slug}` : `/businesses/${business.id}`
 
   return (
     <Card hover className="flex flex-col overflow-hidden">
@@ -41,7 +42,7 @@ export default function BusinessCard({ business }) {
 
         <div className="mt-5 pt-4 border-t border-slate-100">
           <Link
-            to={`/businesses/${business.id}`}
+            to={detailPath}
             className={buttonClasses({ variant: 'soft', size: 'sm', full: true })}
           >
             Ver ficha y reservar

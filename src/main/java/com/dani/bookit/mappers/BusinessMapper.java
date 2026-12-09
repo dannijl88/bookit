@@ -34,6 +34,7 @@ public class BusinessMapper {
         dto.setOwnerId(business.getOwner().getId());
         dto.setOwnerName(business.getOwner().getName());
         dto.setActive(business.getActive());
+        dto.setSlug(business.getSlug());
         return dto;
 
     }

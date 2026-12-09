@@ -3,6 +3,7 @@ package com.dani.bookit.dto;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -32,5 +33,12 @@ public class BusinessRequestDto {
     @Min(5)
     @Max(120)
     private Integer slotStepMinutes;
+
+    /**
+     * Enlace público. En el alta es opcional (si falta se genera desde el
+     * nombre). En la edición, null o vacío significa "no cambiar".
+     */
+    @Size(max = 80)
+    private String slug;
 
 }

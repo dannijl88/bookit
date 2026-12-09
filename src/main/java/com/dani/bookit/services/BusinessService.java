@@ -7,6 +7,8 @@ import com.dani.bookit.entities.Employee;
 import com.dani.bookit.entities.ServiceOffering;
 import com.dani.bookit.entities.User;
 import com.dani.bookit.exceptions.AccessDeniedCustomException;
+import com.dani.bookit.exceptions.InvalidSlugException;
+import com.dani.bookit.exceptions.ResourceAlreadyInUseException;
 import com.dani.bookit.exceptions.ResourceNotFoundException;
 import com.dani.bookit.mappers.BusinessMapper;
 import com.dani.bookit.repositories.BusinessRepository;
@@ -21,11 +23,21 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.text.Normalizer;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.regex.Pattern;
 
 @Service
 @RequiredArgsConstructor
 public class BusinessService {
+
+    private static final int MAX_SLUG_LENGTH = 80;
+    private static final Pattern SLUG_PATTERN =
+            Pattern.compile("^[a-z0-9]+(?:-[a-z0-9]+)*$");
+    private static final Set<String> RESERVED_SLUGS =
+            Set.of("api", "admin", "negocio", "panel", "login");
 
     private final BusinessRepository repository;
     private final UserRepository userRepository;
@@ -39,6 +51,11 @@ public class BusinessService {
          User user = userRepository.findById(ownerId).orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + ownerId));
 
          Business newBusiness = BusinessMapper.toEntity(dto, user);
+         if (dto.getSlug() != null && !dto.getSlug().isBlank()) {
+             newBusiness.setSlug(validateExplicitSlug(dto.getSlug(), null));
+         } else {
+             newBusiness.setSlug(generateUniqueSlug(dto.getName()));
+         }
          repository.save(newBusiness);
          return BusinessMapper.toResponseDto(newBusiness);
      }
@@ -73,6 +90,21 @@ public class BusinessService {
         return BusinessMapper.toResponseDto(business);
     }
 
+    /**
+     * Ficha pública por enlace estable. Igual que por id, un negocio
+     * desactivado responde 404 para no dejar visible su ficha.
+     */
+    @Transactional(readOnly = true)
+    @Cacheable(value = "businesses", key = "'slug-' + #slug")
+    public BusinessResponseDto findBySlug(String slug){
+        Business business = repository.findBySlug(slug).orElseThrow(() ->
+                new ResourceNotFoundException("Business not found with slug: " + slug));
+        if(Boolean.FALSE.equals(business.getActive())){
+            throw new ResourceNotFoundException("Business not found with slug: " + slug);
+        }
+        return BusinessMapper.toResponseDto(business);
+    }
+
     @Transactional
     @CacheEvict(value = "businesses", allEntries = true)
      public BusinessResponseDto update(BusinessRequestDto dto, Long businessId, Long userId){
@@ -87,6 +119,11 @@ public class BusinessService {
         business.setOpeningHours(dto.getOpeningHours());
         business.setAddress(dto.getAddress());
         business.setSlotStepMinutes(dto.getSlotStepMinutes());
+        // Renombrar el negocio no cambia el slug: solo se toca si el dueño lo
+        // envía explícitamente. Así los enlaces y QR ya impresos no se rompen.
+        if (dto.getSlug() != null && !dto.getSlug().isBlank()) {
+            business.setSlug(validateExplicitSlug(dto.getSlug(), businessId));
+        }
         repository.save(business);
         return BusinessMapper.toResponseDto(business);
 
@@ -124,6 +161,77 @@ public class BusinessService {
         repository.save(business);
         return BusinessMapper.toResponseDto(business);
 
+    }
+
+    private String generateUniqueSlug(String name) {
+        String base = normalizeSlug(name);
+        if (base.isEmpty()) {
+            base = "negocio";
+        }
+        base = truncateSlug(base);
+
+        String candidate = base;
+        int suffix = 1;
+        if (RESERVED_SLUGS.contains(base)) {
+            suffix = 2;
+            candidate = appendSuffix(base, suffix);
+        }
+        while (repository.existsBySlug(candidate)) {
+            suffix++;
+            candidate = appendSuffix(base, suffix);
+        }
+        return candidate;
+    }
+
+    /**
+     * Valida un slug enviado por el dueño. No reutiliza normalizeSlug porque
+     * aquí queremos rechazar formatos raros, no corregirlos en silencio.
+     */
+    private String validateExplicitSlug(String raw, Long currentBusinessId) {
+        String slug = raw == null ? "" : raw.trim().toLowerCase(Locale.ROOT);
+        if (slug.length() > MAX_SLUG_LENGTH || !SLUG_PATTERN.matcher(slug).matches()) {
+            throw new InvalidSlugException(
+                    "Slug must contain only lowercase letters, numbers and single hyphens");
+        }
+        if (RESERVED_SLUGS.contains(slug)) {
+            throw new InvalidSlugException("Slug is reserved: " + slug);
+        }
+        boolean taken = currentBusinessId == null
+                ? repository.existsBySlug(slug)
+                : repository.existsBySlugAndIdNot(slug, currentBusinessId);
+        if (taken) {
+            throw new ResourceAlreadyInUseException("Slug already in use: " + slug);
+        }
+        return slug;
+    }
+
+    /** Mismas reglas que la V6: sin tildes/ñ, minúsculas y guiones simples. */
+    private String normalizeSlug(String value) {
+        if (value == null) {
+            return "";
+        }
+        return Normalizer.normalize(value, Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "")
+                .toLowerCase(Locale.ROOT)
+                .replaceAll("[^a-z0-9]+", "-")
+                .replaceAll("^-+|-+$", "");
+    }
+
+    private String truncateSlug(String base) {
+        if (base.length() <= MAX_SLUG_LENGTH) {
+            return base;
+        }
+        return base.substring(0, MAX_SLUG_LENGTH).replaceAll("-+$", "");
+    }
+
+    private String appendSuffix(String base, int suffix) {
+        String suffixPart = "-" + suffix;
+        String head = base;
+        if (head.length() + suffixPart.length() > MAX_SLUG_LENGTH) {
+            head = base.substring(0, MAX_SLUG_LENGTH - suffixPart.length())
+                    .replaceAll("-+$", "");
+        }
+        return head + suffixPart;
     }
 
 }

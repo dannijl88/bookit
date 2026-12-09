@@ -55,10 +55,10 @@ class BusinessCategoryMatchingTest {
 		owner = userRepository.save(new User(null, "Owner", "owner@cat.com", "secret", "600000000",
 				Role.BUSINESS_OWNER));
 
-		business("Peluqueria sin tilde", "peluqueria", true);
-		business("Barberia con tilde", "Barbería", true);
-		business("Spa exacto", "Spa", true);
-		business("Peluqueria cerrada", "peluqueria", false);
+		business("Peluqueria sin tilde", "peluqueria-sin-tilde", "peluqueria", true);
+		business("Barberia con tilde", "barberia-con-tilde", "Barbería", true);
+		business("Spa exacto", "spa-exacto", "Spa", true);
+		business("Peluqueria cerrada", "peluqueria-cerrada", "peluqueria", false);
 	}
 
 	@Test
@@ -93,9 +93,9 @@ class BusinessCategoryMatchingTest {
 		return page.getContent().stream().map(Business::getName).toList();
 	}
 
-	private void business(String name, String category, boolean active) {
+	private void business(String name, String slug, String category, boolean active) {
 		businessRepository.save(new Business(null, name, "Calle Mayor 1", "910000000", category,
-				"09:00-20:00", null, active, owner));
+				"09:00-20:00", null, active, owner, slug));
 	}
 
 }

@@ -61,6 +61,11 @@ class FlywaySchemaValidationTest {
 				Integer.class);
 		assertThat(appliedV5).isEqualTo(1);
 
+		Integer appliedV6 = jdbcTemplate.queryForObject(
+				"select count(*) from flyway_schema_history where version = '6' and success = true",
+				Integer.class);
+		assertThat(appliedV6).isEqualTo(1);
+
 		Integer indexExists = jdbcTemplate.queryForObject(
 				"select count(*) from pg_indexes where indexname = 'idx_appointments_employee_datetime'",
 				Integer.class);
@@ -76,6 +81,20 @@ class FlywaySchemaValidationTest {
 				"select count(*) from pg_constraint where conname = 'ck_business_slot_step_minutes'",
 				Integer.class);
 		assertThat(slotStepCheck).as("check on slot_step_minutes").isEqualTo(1);
+
+		Integer slugColumn = jdbcTemplate.queryForObject(
+				"select count(*) from information_schema.columns "
+						+ "where table_name = 'business' and column_name = 'slug' "
+						+ "and is_nullable = 'NO' and character_maximum_length = 80",
+				Integer.class);
+		assertThat(slugColumn).as("business.slug should exist, be NOT NULL and allow 80 chars").isEqualTo(1);
+
+		Integer slugUnique = jdbcTemplate.queryForObject(
+				"select count(*) from pg_constraint "
+						+ "where conrelid = 'business'::regclass and contype = 'u' "
+						+ "and pg_get_constraintdef(oid) = 'UNIQUE (slug)'",
+				Integer.class);
+		assertThat(slugUnique).as("business.slug should be unique").isEqualTo(1);
 
 		Integer durationCheck = jdbcTemplate.queryForObject(
 				"select count(*) from pg_constraint "

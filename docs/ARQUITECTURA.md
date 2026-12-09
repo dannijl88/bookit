@@ -116,8 +116,9 @@ bookit/
   - `@PreAuthorize` por rol en los controladores.
   - Comprobación explícita de que el recurso pertenece al usuario autenticado
     dentro de los services.
-- Rutas públicas: login/registro, catálogo de negocios, servicios, empleados,
-  reseñas, disponibilidad, Swagger (si está activo) y `/actuator/health`.
+- Rutas públicas: login/registro, catálogo de negocios, ficha por id o slug
+  (`/api/public/**`), servicios, empleados, reseñas, disponibilidad, Swagger
+  (si está activo) y `/actuator/health`.
 - CORS configurable por `CORS_ALLOWED_ORIGINS`.
 
 ### 4.3 Disponibilidad
@@ -199,7 +200,27 @@ dormir el servicio y no se comparte entre instancias. Es válido para el plan
 gratuito de Render (una instancia); con varias instancias habría que usar Redis
 o base de datos.
 
-### 4.6 Caché y emails
+### 4.6 Enlace público (slug)
+
+- `business.slug` es `NOT NULL` y único, con un máximo de 80 caracteres.
+- Al crear un negocio se genera desde el nombre: minúsculas, sin tildes ni ñ,
+  solo `[a-z0-9]` separado por guiones simples. Si el resultado está vacío se
+  usa un fallback y si ya existe se añade `-2`, `-3`… Las palabras reservadas
+  (`api`, `admin`, `negocio`, `panel`, `login`) también reciben sufijo en la
+  generación automática.
+- Renombrar el negocio **no** modifica el slug: los enlaces y QR impresos deben
+  seguir funcionando. El dueño puede cambiarlo explícitamente con
+  `PATCH /api/businesses/{id}`; el backend valida formato, longitud, palabras
+  reservadas y unicidad.
+- `GET /api/public/businesses/{slug}` devuelve la ficha pública solo si el
+  negocio está activo; en caso contrario responde 404. Se mantiene
+  `GET /api/businesses/{id}` para enlaces antiguos.
+- En el frontend la ruta nueva es `/negocio/:slug` y se conserva
+  `/businesses/:id`. El panel del dueño muestra «Tu enlace», permite copiarlo,
+  editarlo y descargar un QR PNG generado en el navegador con `qrcode` (sin
+  enviar la URL a ningún servicio externo).
+
+### 4.7 Caché y emails
 
 - Spring Cache en memoria. Los listados paginados de negocios y citas usan
   `@Cacheable`; las escrituras invalidan con `@CacheEvict`.
@@ -237,6 +258,8 @@ Restricciones destacadas:
 - `services.duration` exige un mínimo de 5 minutos (antes 30) y
   `business.slot_step_minutes` admite `NULL` o un valor entre 5 y 120. `NULL`
   significa usar la duración del servicio como paso entre huecos.
+- `business.slug` es `NOT NULL`, único y de 80 caracteres como máximo. Es un
+  enlace estable e independiente del nombre visible del negocio.
 
 ## 6. Migraciones Flyway
 
@@ -250,7 +273,7 @@ aplicada.
 | `V3__normalize_business_category_accents.sql` | — | Normaliza categorías sin tilde (DML). |
 | `V4__index_appointments_employee_datetime.sql` | G1 | Índice `appointments(employee_id, appointment_datetime)`. |
 | `V5__business_slot_step_and_service_min_duration.sql` | G9 | `business.slot_step_minutes` (NULL o 5–120) + mínimo de duración 5; elimina el check inline de 30 de V1 por definición, sin asumir su nombre. |
-| `V6` (pendiente) | G2 | `business.slug` + backfill + único. |
+| `V6__business_public_slug.sql` | G2 | `business.slug`: backfill con `translate`/regex, sufijos por colisión, `NOT NULL` + `UNIQUE`. |
 | `V7` (pendiente) | G3a | Campos de invitado y consentimiento en la cita. |
 | `V8` (pendiente) | G3b | Hash y caducidad del token de gestión. |
 | `V9` (pendiente) | G7 | Control de recordatorios enviados. |
@@ -262,17 +285,20 @@ ejecute las migraciones nuevas. En una base vacía se ejecutan todas.
 
 `FlywaySchemaValidationTest` arranca un PostgreSQL efímero con Testcontainers,
 aplica las migraciones y comprueba que Hibernate en `validate` acepta el
-esquema. También verifica que V1–V4 quedaron aplicadas y que el índice de V4
-existe.
+esquema. También verifica que V1–V6 quedaron aplicadas, que el índice de V4
+existe y que `business.slug` es `NOT NULL` y único.
 
 ## 7. Frontend
 
 ### 7.1 Rutas y páginas
 
-- Públicas: inicio, listado de negocios, ficha de negocio y flujo de reserva.
+- Públicas: inicio, listado de negocios, ficha por enlace estable
+  (`/negocio/:slug`), ficha antigua por id (`/businesses/:id`, se conserva) y
+  flujo de reserva.
 - Autenticación: login y registro.
 - Cliente: mis citas y reseñas.
-- Propietario (`/panel`): negocio, servicios, equipo y citas.
+- Propietario (`/panel`): negocio (con «Tu enlace», copia y QR descargable),
+  servicios, equipo y citas.
 - Guards por rol en `routes/guards.jsx`.
 
 Las llamadas a la API están centralizadas en `src/api/` y el cliente HTTP en
@@ -344,8 +370,7 @@ sano y Flyway aplica las migraciones al arrancar.
 - Se guarda hora de pared (`LocalDateTime`) con una única zona global.
 - El rate limiting es en memoria y de una sola instancia.
 - No hay pagos reales.
-- La reserva sin cuenta, el slug público, la agenda del dueño, la
-  reprogramación, los recordatorios y el RGPD están planificados en los grupos
-  G2–G10.
+- La reserva sin cuenta, la agenda del dueño, la reprogramación, los
+  recordatorios y el RGPD están planificados en los grupos G3–G10.
 - El frontend actual es funcional y mobile-first, pero el rediseño visual
   (dirección «Mostrador») se abordará en G10.

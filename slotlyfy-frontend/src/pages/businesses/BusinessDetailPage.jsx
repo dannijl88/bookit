@@ -19,19 +19,40 @@ const TABS = [
 const REVIEW_PAGE_SIZE = 5
 
 export default function BusinessDetailPage() {
-  const { businessId } = useParams()
+  const { businessId, slug } = useParams()
   const [tab, setTab] = useState('services')
   // `null` = modal cerrado. Objeto = modal abierto con un servicio preseleccionado.
   const [booking, setBooking] = useState(null)
 
   /**
-   * GET /api/businesses/{id} devuelve una sola ficha (el backend responde 404 si
-   * el negocio no existe o está desactivado).
+   * La ruta nueva usa el slug estable; la antigua sigue funcionando por id.
+   * En ambos casos el backend responde 404 si no existe o está desactivado.
    */
-  const businessQuery = useAsync(() => businessApi.getBusiness(businessId), [businessId])
+  const businessQuery = useAsync(
+    () => (slug ? businessApi.getBusinessBySlug(slug) : businessApi.getBusiness(businessId)),
+    [businessId, slug],
+  )
 
-  const services = useAsync(() => businessApi.getBusinessServices(businessId), [businessId])
-  const employees = useAsync(() => businessApi.getBusinessEmployees(businessId), [businessId])
+  // Los datos anidados (servicios, equipo, reseñas) siguen usando el id
+  // numérico que devuelve la ficha, aunque se haya llegado por slug.
+  const resolvedBusinessId = businessQuery.data?.id
+
+  const services = useAsync(
+    () =>
+      resolvedBusinessId
+        ? businessApi.getBusinessServices(resolvedBusinessId)
+        : Promise.resolve([]),
+    [resolvedBusinessId],
+    { immediate: Boolean(resolvedBusinessId) },
+  )
+  const employees = useAsync(
+    () =>
+      resolvedBusinessId
+        ? businessApi.getBusinessEmployees(resolvedBusinessId)
+        : Promise.resolve([]),
+    [resolvedBusinessId],
+    { immediate: Boolean(resolvedBusinessId) },
+  )
 
   // Horario del primer profesional, sólo informativo en la pestaña Equipo.
   const firstEmployeeId = employees.data?.[0]?.id
@@ -203,7 +224,7 @@ export default function BusinessDetailPage() {
           />
         )}
 
-        {tab === 'reviews' && <ReviewsTab businessId={businessId} />}
+        {tab === 'reviews' && <ReviewsTab businessId={resolvedBusinessId} />}
       </div>
 
       <BookingModal

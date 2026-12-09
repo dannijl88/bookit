@@ -1,11 +1,14 @@
 package com.dani.bookit.services;
 
+import com.dani.bookit.dto.BusinessRequestDto;
 import com.dani.bookit.dto.BusinessResponseDto;
 import com.dani.bookit.entities.Business;
 import com.dani.bookit.entities.Employee;
 import com.dani.bookit.entities.ServiceOffering;
 import com.dani.bookit.entities.User;
 import com.dani.bookit.exceptions.AccessDeniedCustomException;
+import com.dani.bookit.exceptions.InvalidSlugException;
+import com.dani.bookit.exceptions.ResourceAlreadyInUseException;
 import com.dani.bookit.exceptions.ResourceNotFoundException;
 import com.dani.bookit.repositories.BusinessRepository;
 import com.dani.bookit.repositories.EmployeeRepository;
@@ -13,6 +16,7 @@ import com.dani.bookit.repositories.ServiceOfferingRepository;
 import com.dani.bookit.repositories.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -22,6 +26,8 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -109,6 +115,202 @@ public class BusinessServiceTest {
 
         assertThatThrownBy(() -> businessService.findById(1L))
                 .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void create_generatesSlugFromBusinessName(){
+
+        when(userRepository.findById(1L)).thenReturn(Optional.of(owner()));
+        when(repository.existsBySlug("peluqueria-nandu")).thenReturn(false);
+
+        BusinessResponseDto result = businessService.create(request("Peluquería Ñandú", null), 1L);
+
+        assertThat(result.getSlug()).isEqualTo("peluqueria-nandu");
+        ArgumentCaptor<Business> captor = ArgumentCaptor.forClass(Business.class);
+        verify(repository).save(captor.capture());
+        assertThat(captor.getValue().getSlug()).isEqualTo("peluqueria-nandu");
+    }
+
+    @Test
+    void create_addsSuffix_whenGeneratedSlugIsAlreadyTaken(){
+
+        when(userRepository.findById(1L)).thenReturn(Optional.of(owner()));
+        when(repository.existsBySlug("peluqueria-nandu")).thenReturn(true);
+        when(repository.existsBySlug("peluqueria-nandu-2")).thenReturn(false);
+
+        BusinessResponseDto result = businessService.create(request("Peluquería Ñandú", null), 1L);
+
+        assertThat(result.getSlug()).isEqualTo("peluqueria-nandu-2");
+    }
+
+    @Test
+    void create_addsSuffix_whenGeneratedSlugIsReserved(){
+
+        when(userRepository.findById(1L)).thenReturn(Optional.of(owner()));
+        when(repository.existsBySlug("api-2")).thenReturn(false);
+
+        BusinessResponseDto result = businessService.create(request("API", null), 1L);
+
+        assertThat(result.getSlug()).isEqualTo("api-2");
+    }
+
+    @Test
+    void create_truncatesGeneratedSlugToEightyCharacters(){
+
+        when(userRepository.findById(1L)).thenReturn(Optional.of(owner()));
+        when(repository.existsBySlug(anyString())).thenReturn(false);
+
+        BusinessResponseDto result = businessService.create(request("a".repeat(100), null), 1L);
+
+        assertThat(result.getSlug()).hasSize(80);
+    }
+
+    @Test
+    void create_usesExplicitSlug_whenProvided(){
+
+        when(userRepository.findById(1L)).thenReturn(Optional.of(owner()));
+        when(repository.existsBySlug("mi-local")).thenReturn(false);
+
+        BusinessResponseDto result = businessService.create(request("Otro nombre", "Mi-Local"), 1L);
+
+        assertThat(result.getSlug()).isEqualTo("mi-local");
+    }
+
+    @Test
+    void create_rejectsExplicitSlugWithInvalidFormat(){
+
+        when(userRepository.findById(1L)).thenReturn(Optional.of(owner()));
+
+        assertThatThrownBy(() -> businessService.create(request("Negocio", "mi local"), 1L))
+                .isInstanceOf(InvalidSlugException.class);
+
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void create_rejectsReservedExplicitSlug(){
+
+        when(userRepository.findById(1L)).thenReturn(Optional.of(owner()));
+
+        assertThatThrownBy(() -> businessService.create(request("Negocio", "admin"), 1L))
+                .isInstanceOf(InvalidSlugException.class);
+
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void create_rejectsExplicitSlugAlreadyInUse(){
+
+        when(userRepository.findById(1L)).thenReturn(Optional.of(owner()));
+        when(repository.existsBySlug("mi-local")).thenReturn(true);
+
+        assertThatThrownBy(() -> businessService.create(request("Negocio", "mi-local"), 1L))
+                .isInstanceOf(ResourceAlreadyInUseException.class);
+
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void update_keepsSlug_whenNameChangesAndSlugIsNull(){
+
+        Business business = business(1L);
+        business.setSlug("enlace-original");
+        when(repository.findById(1L)).thenReturn(Optional.of(business));
+
+        BusinessResponseDto result = businessService.update(request("Nuevo nombre", null), 1L, 1L);
+
+        assertThat(result.getSlug()).isEqualTo("enlace-original");
+        verify(repository, never()).existsBySlug(anyString());
+        verify(repository, never()).existsBySlugAndIdNot(anyString(), any());
+    }
+
+    @Test
+    void update_keepsSlug_whenNameChangesAndSlugIsBlank(){
+
+        Business business = business(1L);
+        business.setSlug("enlace-original");
+        when(repository.findById(1L)).thenReturn(Optional.of(business));
+
+        BusinessResponseDto result = businessService.update(request("Nuevo nombre", "   "), 1L, 1L);
+
+        assertThat(result.getSlug()).isEqualTo("enlace-original");
+        verify(repository, never()).existsBySlugAndIdNot(anyString(), any());
+    }
+
+    @Test
+    void update_changesSlug_whenExplicitSlugIsProvided(){
+
+        Business business = business(1L);
+        business.setSlug("enlace-original");
+        when(repository.findById(1L)).thenReturn(Optional.of(business));
+        when(repository.existsBySlugAndIdNot("nuevo-enlace", 1L)).thenReturn(false);
+
+        BusinessResponseDto result =
+                businessService.update(request("Mismo nombre", "nuevo-enlace"), 1L, 1L);
+
+        assertThat(result.getSlug()).isEqualTo("nuevo-enlace");
+        verify(repository).save(business);
+    }
+
+    @Test
+    void update_rejectsExplicitSlugAlreadyInUse(){
+
+        Business business = business(1L);
+        business.setSlug("enlace-original");
+        when(repository.findById(1L)).thenReturn(Optional.of(business));
+        when(repository.existsBySlugAndIdNot("nuevo-enlace", 1L)).thenReturn(true);
+
+        assertThatThrownBy(() ->
+                businessService.update(request("Mismo nombre", "nuevo-enlace"), 1L, 1L))
+                .isInstanceOf(ResourceAlreadyInUseException.class);
+
+        verify(repository, never()).save(business);
+    }
+
+    @Test
+    void findBySlug_returnsBusiness_whenItIsActive(){
+
+        Business business = business(1L);
+        business.setSlug("mi-local");
+        when(repository.findBySlug("mi-local")).thenReturn(Optional.of(business));
+
+        BusinessResponseDto result = businessService.findBySlug("mi-local");
+
+        assertThat(result.getId()).isEqualTo(1L);
+        assertThat(result.getSlug()).isEqualTo("mi-local");
+    }
+
+    @Test
+    void findBySlug_throws_whenBusinessDoesNotExist(){
+
+        when(repository.findBySlug("no-existe")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> businessService.findBySlug("no-existe"))
+                .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void findBySlug_throws_whenBusinessIsInactive(){
+
+        Business business = business(1L);
+        business.setSlug("mi-local");
+        business.setActive(false);
+        when(repository.findBySlug("mi-local")).thenReturn(Optional.of(business));
+
+        assertThatThrownBy(() -> businessService.findBySlug("mi-local"))
+                .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    private User owner(){
+        User owner = new User();
+        owner.setId(1L);
+        owner.setName("Owner");
+        return owner;
+    }
+
+    private BusinessRequestDto request(String name, String slug){
+        return new BusinessRequestDto(name, "Calle Mayor 1", "910000000", "Peluquería",
+                "09:00-20:00", 30, slug);
     }
 
     private Business business(Long id){

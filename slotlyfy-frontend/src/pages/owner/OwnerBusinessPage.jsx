@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import QRCode from 'qrcode'
 import { businessApi } from '../../api'
 import { useAuth } from '../../auth/AuthContext'
 import { useOwner } from './OwnerContext'
@@ -7,9 +8,12 @@ import { useToast } from '../../hooks/useToast'
 import { extractApiError } from '../../lib/errors'
 import { CATEGORIES, getCategoryMeta } from '../../lib/domain'
 import { Card } from '../../components/ui/Card'
-import Button from '../../components/ui/Button'
+import Button, { buttonClasses } from '../../components/ui/Button'
 import { Input, Select } from '../../components/ui/FormControls'
 import { Alert } from '../../components/ui/Feedback'
+
+const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
+const RESERVED_SLUGS = new Set(['api', 'admin', 'negocio', 'panel', 'login'])
 
 const EMPTY = {
   name: '',
@@ -31,13 +35,93 @@ const EMPTY = {
 export default function OwnerBusinessPage() {
   const { business, reload } = useOwner()
 
-  if (business) return <BusinessSummary business={business} />
+  if (business) return <BusinessSummary business={business} onUpdated={reload} />
 
   return <CreateBusinessForm onCreated={reload} />
 }
 
-function BusinessSummary({ business }) {
+function BusinessSummary({ business, onUpdated }) {
   const meta = getCategoryMeta(business.category)
+  const toast = useToast()
+  const [slug, setSlug] = useState(business.slug || '')
+  const [slugError, setSlugError] = useState(null)
+  const [savingSlug, setSavingSlug] = useState(false)
+  const [qrDataUrl, setQrDataUrl] = useState('')
+
+  const publicPath = business.slug
+    ? `/negocio/${business.slug}`
+    : `/businesses/${business.id}`
+  const publicUrl = `${window.location.origin}${publicPath}`
+
+  // El input se resincroniza cuando el panel recarga el negocio tras guardar.
+  useEffect(() => {
+    setSlug(business.slug || '')
+  }, [business.slug])
+
+  // QR generado en el propio navegador: no se envía el enlace a terceros.
+  useEffect(() => {
+    let active = true
+    QRCode.toDataURL(publicUrl, { width: 512, margin: 2, errorCorrectionLevel: 'M' })
+      .then((url) => {
+        if (active) setQrDataUrl(url)
+      })
+      .catch(() => {
+        if (active) setQrDataUrl('')
+      })
+    return () => {
+      active = false
+    }
+  }, [publicUrl])
+
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(publicUrl)
+      toast.success('Enlace copiado al portapapeles.')
+    } catch {
+      toast.error('No hemos podido copiar el enlace.')
+    }
+  }
+
+  const handleSlugSubmit = async (event) => {
+    event.preventDefault()
+    const normalized = slug.trim().toLowerCase()
+
+    if (normalized === business.slug) {
+      setSlugError(null)
+      toast.info('Ese ya es tu enlace actual.')
+      return
+    }
+    if (normalized.length > 80 || !SLUG_PATTERN.test(normalized)) {
+      setSlugError(
+        'Usa solo minúsculas, números y guiones simples (sin guion al principio ni al final).',
+      )
+      return
+    }
+    if (RESERVED_SLUGS.has(normalized)) {
+      setSlugError('Ese enlace está reservado. Elige otro.')
+      return
+    }
+
+    setSlugError(null)
+    setSavingSlug(true)
+    try {
+      await businessApi.updateBusiness(business.id, {
+        name: business.name,
+        address: business.address,
+        phone: business.phone,
+        category: business.category,
+        openingHours: business.openingHours,
+        slotStepMinutes: business.slotStepMinutes,
+        slug: normalized,
+      })
+      toast.success('Enlace actualizado.')
+      onUpdated?.()
+    } catch (error) {
+      setSlugError(extractApiError(error, 'No hemos podido actualizar el enlace.'))
+    } finally {
+      setSavingSlug(false)
+    }
+  }
 
   return (
     <Card className="overflow-hidden">
@@ -65,16 +149,85 @@ function BusinessSummary({ business }) {
         <Detail label="Propietario" value={business.ownerName} />
       </dl>
 
+      <div className="border-t border-slate-100 p-6">
+        <div className="flex flex-wrap items-start justify-between gap-6">
+          <div className="min-w-0 flex-1">
+            <h3 className="text-sm font-bold text-slate-900">Tu enlace</h3>
+            <p className="mt-1 text-sm text-slate-500">
+              Comparte esta dirección con tus clientes. El QR se genera en tu navegador y puedes
+              descargarlo para imprimirlo.
+            </p>
+
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <code className="min-w-0 flex-1 truncate rounded-lg bg-slate-100 px-3 py-2 text-xs text-slate-700">
+                {publicUrl}
+              </code>
+              <Button size="sm" variant="secondary" onClick={copyLink}>
+                Copiar
+              </Button>
+              <Link to={publicPath} className={buttonClasses({ variant: 'soft', size: 'sm' })}>
+                Abrir
+              </Link>
+            </div>
+
+            <form onSubmit={handleSlugSubmit} noValidate className="mt-5">
+              <div className="flex flex-wrap items-start gap-3">
+                <Input
+                  label="Personalizar enlace"
+                  value={slug}
+                  onChange={(event) => {
+                    setSlug(event.target.value.toLowerCase())
+                    setSlugError(null)
+                  }}
+                  error={slugError}
+                  hint="Solo minúsculas, números y guiones. Ej.: peluqueria-demo."
+                  className="min-w-0 flex-1"
+                />
+                <Button type="submit" loading={savingSlug} className="mt-6">
+                  Guardar enlace
+                </Button>
+              </div>
+            </form>
+            <p className="mt-2 text-xs text-slate-500">
+              Cambiar el nombre del negocio no cambia este enlace.
+            </p>
+          </div>
+
+          <div className="flex flex-col items-center gap-2">
+            {qrDataUrl ? (
+              <img
+                src={qrDataUrl}
+                alt={`Código QR de ${publicUrl}`}
+                className="h-36 w-36 rounded-xl border border-slate-200 bg-white p-1.5"
+              />
+            ) : (
+              <div className="flex h-36 w-36 items-center justify-center rounded-xl border border-dashed border-slate-300 text-xs text-slate-400">
+                Generando QR…
+              </div>
+            )}
+            {qrDataUrl && (
+              <a
+                href={qrDataUrl}
+                download={`qr-${business.slug || business.id}.png`}
+                className={buttonClasses({ variant: 'secondary', size: 'sm' })}
+              >
+                Descargar QR
+              </a>
+            )}
+          </div>
+        </div>
+      </div>
+
       <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 bg-slate-50/70 px-6 py-4">
         <Link
-          to={`/businesses/${business.id}`}
+          to={publicPath}
           className="text-sm font-semibold text-brand-700 hover:text-brand-800"
         >
           Ver la ficha pública →
         </Link>
         <span className="text-sm text-slate-400">·</span>
         <span className="text-xs text-slate-500">
-          El backend no permite editar el negocio una vez creado.
+          Los datos generales siguen siendo de solo lectura.
         </span>
       </div>
     </Card>

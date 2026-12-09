@@ -88,6 +88,8 @@ Algunas partes del proyecto en las que creo que vale la pena fijarse:
 
 - **Rate limiting en memoria**: login y disponibilidad tienen límites por IP con respuesta `429` y `Retry-After`. La IP se resuelve con `IP_STRATEGY`: `REMOTE_ADDR` (por defecto), `CF_CONNECTING_IP` (detrás de Cloudflare) o `XFF_RIGHTMOST` con `XFF_TRUSTED_PROXY_COUNT` contando desde la **derecha** de `X-Forwarded-For` (nunca la primera entrada, que el cliente puede falsificar). El estado es local a la instancia, suficiente para el plan gratuito de una sola instancia.
 
+- **Enlace público estable y QR**: cada negocio tiene `business.slug` (único, máximo 80 caracteres) generado desde el nombre con las reglas de la V6: minúsculas, sin tildes ni ñ, solo letras/números y guiones, con sufijos `-2`, `-3`… si hay colisión. Renombrar el negocio **no** cambia el enlace; el dueño puede editarlo explícitamente desde el panel. `GET /api/public/businesses/{slug}` devuelve la ficha activa (404 si está desactivado) y el frontend ofrece `/negocio/:slug`, copia del enlace y descarga de un QR generado en el navegador con `qrcode` (sin servicios externos). Se conserva `/businesses/:id` para enlaces antiguos.
+
 ## Modelo de datos
 
 Seis entidades principales y sus relaciones:
@@ -109,7 +111,7 @@ User (CLIENT / BUSINESS_OWNER)
 - Autenticación mediante JWT: el login devuelve `{ token, userId, role }`; el token sólo lleva el email (`sub`) y la caducidad, y el perfil se recupera con `GET /api/users/me`.
 - Autorización por rol con `@PreAuthorize` en los endpoints que lo requieren.
 - Autorización por propiedad (*ownership*) a nivel de service: un `BUSINESS_OWNER` solo puede gestionar recursos de negocios que le pertenecen a él; un `CLIENT` solo puede ver/cancelar sus propias citas.
-- Endpoints de lectura pública (listado de negocios, servicios, empleados, reseñas y disponibilidad) no requieren autenticación, ya que cualquier visitante debe poder explorar el catálogo antes de registrarse.
+- Endpoints de lectura pública (listado de negocios, ficha por id o slug, servicios, empleados, reseñas y disponibilidad) no requieren autenticación, ya que cualquier visitante debe poder explorar el catálogo antes de registrarse. El prefijo `/api/public/**` está declarado explícitamente en `SecurityConfig`.
 
 ## Cómo levantarlo en local
 
@@ -249,6 +251,7 @@ El esquema lo versiona **Flyway**; Hibernate corre en `ddl-auto=validate` y solo
 - `V2__time_off.sql` añade la tabla de bloqueos y su índice; `V3__normalize_business_category_accents.sql` normaliza las categorías guardadas sin tilde.
 - `V4__index_appointments_employee_datetime.sql` añade el índice `appointments(employee_id, appointment_datetime)` que usan la disponibilidad y la agenda.
 - `V5__business_slot_step_and_service_min_duration.sql` añade `business.slot_step_minutes` (nullable, 5–120) y baja la duración mínima de `services` de 30 a 5 minutos. El check inline de V1 no tiene nombre fijo, así que la migración lo localiza por su definición y lo elimina dinámicamente.
+- `V6__business_public_slug.sql` añade `business.slug` (nullable), rellena las filas existentes con SQL puro (`translate` + `regexp_replace`, sin extensiones), resuelve colisiones con `-2`, `-3`… y termina con `NOT NULL` + `UNIQUE`. El backfill usa las mismas reglas que la generación en Java.
 - `spring.flyway.baseline-on-migrate=true` y `spring.flyway.baseline-version=1`: sobre una base **no vacía sin historial** (como la de la demo en Neon, que ya tenía las tablas) Flyway marca la V1 como aplicada **sin ejecutarla** y solo aplica migraciones nuevas (V2 en adelante). Sobre una base **vacía** (tests, entornos nuevos) ejecuta la V1 normalmente.
 - Para añadir cambios de esquema en el futuro, crea `V2__...sql`, `V3__...sql`, etc. (nunca edites una migración ya aplicada).
 
@@ -259,8 +262,11 @@ El esquema lo versiona **Flyway**; Hibernate corre en `ddl-auto=validate` y solo
 | POST | `/api/users` | Registro de cliente | Público |
 | GET | `/api/users/me` | Perfil del usuario autenticado | Autenticado |
 | POST | `/api/auth/login` | Login, devuelve JWT, `userId` y `role` | Público |
-| POST | `/api/businesses` | Crear negocio | `BUSINESS_OWNER` |
+| POST | `/api/businesses` | Crear negocio (slug generado si no se envía) | `BUSINESS_OWNER` |
+| PATCH | `/api/businesses/{id}` | Actualizar negocio, incluido el slug explícito | `BUSINESS_OWNER` |
 | GET | `/api/businesses?category=` | Listar negocios por categoría (paginado) | Público |
+| GET | `/api/businesses/{id}` | Ficha pública por id (compatibilidad) | Público |
+| GET | `/api/public/businesses/{slug}` | Ficha pública por enlace estable | Público |
 | GET | `/api/businesses/mine` | Negocios del propietario autenticado | `BUSINESS_OWNER` |
 | GET | `/api/businesses/{id}/services` | Servicios de un negocio | Público |
 | GET | `/api/businesses/{id}/employees` | Empleados activos de un negocio | Público |
@@ -310,6 +316,7 @@ Los endpoints están agrupados por recurso, con su descripción, parámetros y r
 - [x] Manejo del arranque en frío del plan gratuito (calentamiento, timeout ampliado y avisos en la UI)
 - [x] Índice de citas por empleado y fecha, reloj/zona horaria configurable, toggle de Swagger y rate limiting básico
 - [x] Paso de agenda configurable por negocio (15/30 min) y duración mínima de servicio de 5 minutos
+- [x] Enlace público estable por slug, QR descargable generado en el frontend y edición explícita del enlace
 
 Fuera de alcance por ahora: integración de pagos reales — pendiente de decidir si el proyecto evoluciona hacia un lanzamiento real.
 
