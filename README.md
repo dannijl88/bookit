@@ -86,7 +86,7 @@ Algunas partes del proyecto en las que creo que vale la pena fijarse:
 
 - **Zona horaria y reloj inyectable**: `AvailabilityService`, `AppointmentService` y el seeder usan un bean `Clock` con zona configurable (`APP_TIMEZONE`, por defecto `Europe/Madrid`). Así “hoy” y la validación de citas futuras no dependen de que Render ejecute la JVM en UTC, y los tests pueden fijar el reloj.
 
-- **Rate limiting en memoria**: login y disponibilidad tienen límites por IP con respuesta `429` y `Retry-After`. Detrás del proxy de Render se lee la IP real de `X-Forwarded-For` solo con `TRUST_FORWARDED_HEADERS=true`; el estado es local a la instancia, suficiente para el plan gratuito de una sola instancia.
+- **Rate limiting en memoria**: login y disponibilidad tienen límites por IP con respuesta `429` y `Retry-After`. La IP se resuelve con `IP_STRATEGY`: `REMOTE_ADDR` (por defecto), `CF_CONNECTING_IP` (detrás de Cloudflare) o `XFF_RIGHTMOST` con `XFF_TRUSTED_PROXY_COUNT` contando desde la **derecha** de `X-Forwarded-For` (nunca la primera entrada, que el cliente puede falsificar). El estado es local a la instancia, suficiente para el plan gratuito de una sola instancia.
 
 ## Modelo de datos
 
@@ -141,7 +141,11 @@ app.demo-seed=${DEMO_SEED:false}  # true carga datos de ejemplo (idempotente)
 app.timezone=${APP_TIMEZONE:Europe/Madrid}
 springdoc.api-docs.enabled=${SWAGGER_ENABLED:true}
 springdoc.swagger-ui.enabled=${SWAGGER_ENABLED:true}
-app.security.trust-forwarded-headers=${TRUST_FORWARDED_HEADERS:false}
+# IP del cliente para rate limiting: REMOTE_ADDR (defecto), CF_CONNECTING_IP
+# o XFF_RIGHTMOST (cuenta desde la derecha de X-Forwarded-For).
+app.security.ip-strategy=${IP_STRATEGY:REMOTE_ADDR}
+app.security.xff-trusted-proxy-count=${XFF_TRUSTED_PROXY_COUNT:1}
+app.security.ip-debug=${IP_DEBUG:false}  # true registra cabeceras de /api/availability
 # Rate limiting (valores por defecto): login 10/15 min e IP; disponibilidad 60/min e IP.
 # app.rate-limit.login.max-attempts=${RATE_LIMIT_LOGIN_MAX_ATTEMPTS:10}
 # app.rate-limit.login.window-seconds=${RATE_LIMIT_LOGIN_WINDOW_SECONDS:900}
@@ -214,11 +218,25 @@ La demo está desplegada con esta configuración en el plan gratuito de Render c
 | `DB_DDL_AUTO` | No | Estrategia de Hibernate (por defecto `validate`; Flyway es el dueño del esquema). |
 | `APP_TIMEZONE` | No | Zona horaria de la aplicación (por defecto `Europe/Madrid`). |
 | `SWAGGER_ENABLED` | No | `false` desactiva Swagger UI y `/v3/api-docs` (por defecto `true`). |
-| `TRUST_FORWARDED_HEADERS` | No | `true` detrás del proxy de Render para leer la IP real de `X-Forwarded-For`. No lo actives si el backend es accesible directamente. |
+| `IP_STRATEGY` | No | `REMOTE_ADDR` (por defecto), `CF_CONNECTING_IP` detrás de Cloudflare o `XFF_RIGHTMOST` contando desde la derecha de `X-Forwarded-For`. |
+| `XFF_TRUSTED_PROXY_COUNT` | No | Número de proxies de confianza contados desde la derecha de `X-Forwarded-For` (por defecto 1). Solo se aplica con `XFF_RIGHTMOST`. |
+| `IP_DEBUG` | No | `true` registra a nivel INFO `remoteAddr`, `X-Forwarded-For`, `CF-Connecting-IP` y la IP resuelta en cada `GET /api/availability` (por defecto `false`). No crea ningún endpoint. |
 | `RATE_LIMIT_LOGIN_MAX_ATTEMPTS` | No | Intentos de login por IP antes de devolver `429` (por defecto 10). |
 | `RATE_LIMIT_LOGIN_WINDOW_SECONDS` | No | Ventana del límite de login en segundos (por defecto 900). |
 | `RATE_LIMIT_AVAILABILITY_MAX_REQUESTS` | No | Peticiones de disponibilidad por IP antes de `429` (por defecto 60). |
 | `RATE_LIMIT_AVAILABILITY_WINDOW_SECONDS` | No | Ventana del límite de disponibilidad en segundos (por defecto 60). |
+
+#### Cómo elegir la estrategia de IP en Render
+
+1. Despliega con `IP_DEBUG=true` y `IP_STRATEGY=REMOTE_ADDR` (no cambia el rate limiting; solo añade logs).
+2. Usa la app o llama a `GET /api/availability` desde el navegador y mira **Render → Logs**: busca las líneas `IP debug availability`.
+3. Compara los valores con tu IP pública (por ejemplo, `https://ifconfig.me`):
+   - Si `cfConnectingIp` coincide, usa `CF_CONNECTING_IP`.
+   - Si el valor útil aparece N posiciones desde la derecha de `xForwardedFor`, usa `XFF_RIGHTMOST` con `XFF_TRUSTED_PROXY_COUNT=N`.
+   - Si `remoteAddr` ya es tu IP pública, deja `REMOTE_ADDR`.
+4. Vuelve a desplegar con `IP_DEBUG=false`.
+
+Solo confía en estas cabeceras si el backend no es accesible directamente; si lo es, un cliente podría falsificarlas.
 
 > En el plan gratuito de Render el servicio se **duerme** por inactividad: la primera petición después de un rato puede tardar alrededor de un minuto (arranque en frío de la JVM).
 

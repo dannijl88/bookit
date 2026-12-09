@@ -169,14 +169,27 @@ app.rate-limit.login.max-attempts=${RATE_LIMIT_LOGIN_MAX_ATTEMPTS:10}
 app.rate-limit.login.window-seconds=${RATE_LIMIT_LOGIN_WINDOW_SECONDS:900}
 app.rate-limit.availability.max-requests=${RATE_LIMIT_AVAILABILITY_MAX_REQUESTS:60}
 app.rate-limit.availability.window-seconds=${RATE_LIMIT_AVAILABILITY_WINDOW_SECONDS:60}
-app.security.trust-forwarded-headers=${TRUST_FORWARDED_HEADERS:false}
+
+app.security.ip-strategy=${IP_STRATEGY:REMOTE_ADDR}
+app.security.xff-trusted-proxy-count=${XFF_TRUSTED_PROXY_COUNT:1}
+app.security.ip-debug=${IP_DEBUG:false}
 ```
 
-Detrás del proxy de Render hay que poner `TRUST_FORWARDED_HEADERS=true` para
-leer la IP real de la primera entrada de `X-Forwarded-For`; si no, todos los
-usuarios compartirían la IP del proxy. Solo debe activarse cuando el backend no
-sea accesible directamente, porque entonces un atacante podría falsear esa
-cabecera.
+`ClientIpResolver` admite tres estrategias:
+
+- `REMOTE_ADDR` (por defecto): IP de la conexión TCP.
+- `CF_CONNECTING_IP`: cabecera `CF-Connecting-IP` (backend detrás de Cloudflare).
+- `XFF_RIGHTMOST`: entrada de `X-Forwarded-For` contada desde la **derecha**
+  según `XFF_TRUSTED_PROXY_COUNT`. Nunca se usa la primera entrada, que el
+  cliente puede falsificar; la última la añade el proxy más cercano. Si la
+  cabecera tiene menos entradas de las esperadas, se cae a `REMOTE_ADDR`.
+
+Con `IP_DEBUG=true`, `RateLimitFilter` escribe a nivel INFO `remoteAddr`,
+`X-Forwarded-For`, `CF-Connecting-IP` y la IP resuelta en cada
+`GET /api/availability` (sin otros datos personales y sin endpoint de
+depuración). Sirve para averiguar qué cabeceras llegan realmente en Render y
+elegir la estrategia. Solo debe confiarse en estas cabeceras cuando el backend
+no sea accesible directamente.
 
 Límites de la solución: el estado vive en memoria, se pierde al reiniciar o
 dormir el servicio y no se comparte entre instancias. Es válido para el plan
@@ -282,7 +295,9 @@ Las llamadas a la API están centralizadas en `src/api/` y el cliente HTTP en
 | `DEMO_SEED` | No | `true` carga datos de ejemplo idempotentes. |
 | `APP_TIMEZONE` | No | Zona horaria (por defecto `Europe/Madrid`). |
 | `SWAGGER_ENABLED` | No | `false` desactiva Swagger/OpenAPI. |
-| `TRUST_FORWARDED_HEADERS` | No | `true` detrás del proxy de Render. |
+| `IP_STRATEGY` | No | `REMOTE_ADDR` (defecto), `CF_CONNECTING_IP` o `XFF_RIGHTMOST`. |
+| `XFF_TRUSTED_PROXY_COUNT` | No | Proxies de confianza contados desde la derecha de `X-Forwarded-For` (1). |
+| `IP_DEBUG` | No | `true` registra las cabeceras de IP en `/api/availability`. |
 | `RATE_LIMIT_LOGIN_MAX_ATTEMPTS` | No | Intentos de login por IP (10). |
 | `RATE_LIMIT_LOGIN_WINDOW_SECONDS` | No | Ventana del login (900 s). |
 | `RATE_LIMIT_AVAILABILITY_MAX_REQUESTS` | No | Peticiones de disponibilidad por IP (60). |
@@ -298,8 +313,10 @@ Las llamadas a la API están centralizadas en `src/api/` y el cliente HTTP en
 - El plan gratuito duerme el servicio por inactividad: la primera petición
   puede tardar cerca de un minuto. Cualquier proceso programado futuro (G7)
   deberá recuperar trabajo pendiente al arrancar.
-- Para el rate limiting detrás del proxy: `TRUST_FORWARDED_HEADERS=true`
-  **(por verificar en el panel de Render)**.
+- Para el rate limiting detrás del proxy: desplegar con `IP_DEBUG=true`,
+  observar los logs de `GET /api/availability` y fijar `IP_STRATEGY`
+  (`CF_CONNECTING_IP` o `XFF_RIGHTMOST` + `XFF_TRUSTED_PROXY_COUNT`) según las
+  cabeceras reales **(por verificar en el panel de Render)**.
 
 ### 8.3 Docker local
 
