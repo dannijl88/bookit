@@ -86,6 +86,7 @@ public class BusinessService {
         business.setCategory(dto.getCategory());
         business.setOpeningHours(dto.getOpeningHours());
         business.setAddress(dto.getAddress());
+        business.setSlotStepMinutes(dto.getSlotStepMinutes());
         repository.save(business);
         return BusinessMapper.toResponseDto(business);
 

@@ -72,7 +72,7 @@ El corazón del proyecto es el **cálculo de disponibilidad**: a partir del hora
 
 Algunas partes del proyecto en las que creo que vale la pena fijarse:
 
-- **Algoritmo de disponibilidad horaria** (`AvailabilityService`): combina el horario semanal del empleado (`EmployeeSchedule`), la duración del servicio elegido y las citas ya reservadas ese día para generar los huecos libres reales, detectando solapes con la fórmula clásica de intervalos (`A.start < B.end && B.start < A.end`).
+- **Algoritmo de disponibilidad horaria** (`AvailabilityService`): combina el horario semanal del empleado (`EmployeeSchedule`), la duración del servicio elegido, el paso configurable del negocio (`slot_step_minutes`, 15/30 min en el formulario; si es `NULL` se usa la duración del servicio) y las citas ya reservadas ese día para generar los huecos libres reales, detectando solapes con la fórmula clásica de intervalos (`A.start < B.end && B.start < A.end`).
 
 - **Seguridad en dos capas**: `@PreAuthorize` a nivel de rol (`BUSINESS_OWNER`, `CLIENT`) combinado con comprobaciones explícitas de *ownership* dentro de cada service (por ejemplo, que el negocio del recurso que se quiere modificar pertenezca realmente al usuario autenticado, o que una cita sea del cliente que intenta cancelarla). El rol por sí solo nunca es suficiente para autorizar una acción sobre un recurso ajeno.
 
@@ -248,6 +248,7 @@ El esquema lo versiona **Flyway**; Hibernate corre en `ddl-auto=validate` y solo
 - `V1__baseline.sql` reproduce el esquema inicial (generado a partir del DDL real de Hibernate).
 - `V2__time_off.sql` añade la tabla de bloqueos y su índice; `V3__normalize_business_category_accents.sql` normaliza las categorías guardadas sin tilde.
 - `V4__index_appointments_employee_datetime.sql` añade el índice `appointments(employee_id, appointment_datetime)` que usan la disponibilidad y la agenda.
+- `V5__business_slot_step_and_service_min_duration.sql` añade `business.slot_step_minutes` (nullable, 5–120) y baja la duración mínima de `services` de 30 a 5 minutos. El check inline de V1 no tiene nombre fijo, así que la migración lo localiza por su definición y lo elimina dinámicamente.
 - `spring.flyway.baseline-on-migrate=true` y `spring.flyway.baseline-version=1`: sobre una base **no vacía sin historial** (como la de la demo en Neon, que ya tenía las tablas) Flyway marca la V1 como aplicada **sin ejecutarla** y solo aplica migraciones nuevas (V2 en adelante). Sobre una base **vacía** (tests, entornos nuevos) ejecuta la V1 normalmente.
 - Para añadir cambios de esquema en el futuro, crea `V2__...sql`, `V3__...sql`, etc. (nunca edites una migración ya aplicada).
 
@@ -308,6 +309,7 @@ Los endpoints están agrupados por recurso, con su descripción, parámetros y r
 - [x] Despliegue en Render + Neon (backend) y Vercel (frontend)
 - [x] Manejo del arranque en frío del plan gratuito (calentamiento, timeout ampliado y avisos en la UI)
 - [x] Índice de citas por empleado y fecha, reloj/zona horaria configurable, toggle de Swagger y rate limiting básico
+- [x] Paso de agenda configurable por negocio (15/30 min) y duración mínima de servicio de 5 minutos
 
 Fuera de alcance por ahora: integración de pagos reales — pendiente de decidir si el proyecto evoluciona hacia un lanzamiento real.
 

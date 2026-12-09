@@ -15,6 +15,7 @@ public class BusinessMapper {
         business.setAddress(dto.getAddress());
         business.setCategory(dto.getCategory());
         business.setOpeningHours(dto.getOpeningHours());
+        business.setSlotStepMinutes(dto.getSlotStepMinutes());
         business.setOwner(owner);
         return business;
 
@@ -29,6 +30,7 @@ public class BusinessMapper {
         dto.setCategory(business.getCategory());
         dto.setPhone(business.getPhone());
         dto.setOpeningHours(business.getOpeningHours());
+        dto.setSlotStepMinutes(business.getSlotStepMinutes());
         dto.setOwnerId(business.getOwner().getId());
         dto.setOwnerName(business.getOwner().getName());
         dto.setActive(business.getActive());

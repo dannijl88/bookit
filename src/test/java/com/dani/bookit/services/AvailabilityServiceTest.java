@@ -74,6 +74,91 @@ public class AvailabilityServiceTest {
     }
 
     @Test
+    void usesThirtyMinuteStep_whenBusinessStepIsConfigured(){
+
+        EmployeeSchedule employeeSchedule = schedule(9, 12);
+        Business business = business(1L);
+        business.setSlotStepMinutes(30);
+        Employee employee = employee(business);
+        ServiceOffering serviceOffering = serviceOffering(business, 30);
+        LocalDate date = TODAY.plusDays(1);
+
+        when(employeeRepository.findById(1L)).thenReturn(Optional.of(employee));
+        when(serviceOfferingRepository.findById(1L)).thenReturn(Optional.of(serviceOffering));
+        when(employeeScheduleRepository.findByEmployeeAndDayOfWeek(employee, date.getDayOfWeek())).thenReturn(List.of(employeeSchedule));
+        when(appointmentRepository.findByEmployeeAndAppointmentDatetimeBetween(any(), any(), any())).thenReturn(List.of());
+
+        List<LocalTime> slots = availabilityService.getAvailableSlots(1L, 1L, date);
+
+        assertThat(slots).containsExactly(
+                LocalTime.of(9, 0), LocalTime.of(9, 30), LocalTime.of(10, 0),
+                LocalTime.of(10, 30), LocalTime.of(11, 0), LocalTime.of(11, 30));
+    }
+
+    @Test
+    void usesFifteenMinuteStep_whenBusinessStepIsConfigured(){
+
+        EmployeeSchedule employeeSchedule = schedule(9, 10);
+        Business business = business(1L);
+        business.setSlotStepMinutes(15);
+        Employee employee = employee(business);
+        ServiceOffering serviceOffering = serviceOffering(business, 30);
+        LocalDate date = TODAY.plusDays(1);
+
+        when(employeeRepository.findById(1L)).thenReturn(Optional.of(employee));
+        when(serviceOfferingRepository.findById(1L)).thenReturn(Optional.of(serviceOffering));
+        when(employeeScheduleRepository.findByEmployeeAndDayOfWeek(employee, date.getDayOfWeek())).thenReturn(List.of(employeeSchedule));
+        when(appointmentRepository.findByEmployeeAndAppointmentDatetimeBetween(any(), any(), any())).thenReturn(List.of());
+
+        List<LocalTime> slots = availabilityService.getAvailableSlots(1L, 1L, date);
+
+        assertThat(slots).containsExactly(
+                LocalTime.of(9, 0), LocalTime.of(9, 15), LocalTime.of(9, 30));
+    }
+
+    @Test
+    void fallsBackToServiceDuration_whenBusinessStepIsNull(){
+
+        EmployeeSchedule employeeSchedule = schedule(9, 12);
+        Business business = business(1L);
+        Employee employee = employee(business);
+        ServiceOffering serviceOffering = serviceOffering(business, 45);
+        LocalDate date = TODAY.plusDays(1);
+
+        when(employeeRepository.findById(1L)).thenReturn(Optional.of(employee));
+        when(serviceOfferingRepository.findById(1L)).thenReturn(Optional.of(serviceOffering));
+        when(employeeScheduleRepository.findByEmployeeAndDayOfWeek(employee, date.getDayOfWeek())).thenReturn(List.of(employeeSchedule));
+        when(appointmentRepository.findByEmployeeAndAppointmentDatetimeBetween(any(), any(), any())).thenReturn(List.of());
+
+        List<LocalTime> slots = availabilityService.getAvailableSlots(1L, 1L, date);
+
+        assertThat(slots).containsExactly(
+                LocalTime.of(9, 0), LocalTime.of(9, 45),
+                LocalTime.of(10, 30), LocalTime.of(11, 15));
+    }
+
+    @Test
+    void returnsNoSlots_whenServiceDoesNotFitInSchedule(){
+
+        EmployeeSchedule employeeSchedule = schedule(9, 9);
+        employeeSchedule.setEndTime(LocalTime.of(9, 20));
+        Business business = business(1L);
+        business.setSlotStepMinutes(15);
+        Employee employee = employee(business);
+        ServiceOffering serviceOffering = serviceOffering(business, 30);
+        LocalDate date = TODAY.plusDays(1);
+
+        when(employeeRepository.findById(1L)).thenReturn(Optional.of(employee));
+        when(serviceOfferingRepository.findById(1L)).thenReturn(Optional.of(serviceOffering));
+        when(employeeScheduleRepository.findByEmployeeAndDayOfWeek(employee, date.getDayOfWeek())).thenReturn(List.of(employeeSchedule));
+        when(appointmentRepository.findByEmployeeAndAppointmentDatetimeBetween(any(), any(), any())).thenReturn(List.of());
+
+        List<LocalTime> slots = availabilityService.getAvailableSlots(1L, 1L, date);
+
+        assertThat(slots).isEmpty();
+    }
+
+    @Test
     void excludesSlot_whenAppointmentOverlaps(){
 
         EmployeeSchedule employeeSchedule = schedule(9, 14);

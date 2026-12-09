@@ -62,6 +62,8 @@ public class AvailabilityService {
         List<TimeOff> timeOffs = timeOffRepository.findByEmployeeAndStartDatetimeLessThanAndEndDatetimeGreaterThan(employee, endOfDay, startOfDay);
         List<LocalTime> availableHours = new ArrayList<>();
         int durationMinutes = serviceOffering.getDuration();
+        Integer businessStep = serviceOffering.getBusiness().getSlotStepMinutes();
+        int stepMinutes = businessStep != null ? businessStep : durationMinutes;
         for (EmployeeSchedule schedule : schedules) {
             LocalTime slotStart = schedule.getStartTime();
 
@@ -84,7 +86,7 @@ public class AvailabilityService {
                     availableHours.add(slotStart);
                 }
 
-                slotStart = slotEnd;
+                slotStart = slotStart.plusMinutes(stepMinutes);
             }
         }
         return availableHours;

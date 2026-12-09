@@ -48,7 +48,7 @@ export default function OwnerServicesPage() {
 
   /**
    * Validación local obligatoria: el backend no devuelve los mensajes de Bean
-   * Validation, y exige price >= 0.1 y duration >= 30 minutos.
+   * Validation, y exige price >= 0.1 y duration >= 5 minutos.
    */
   const validate = () => {
     const next = {}
@@ -61,8 +61,8 @@ export default function OwnerServicesPage() {
 
     const duration = Number(form.duration)
     if (!form.duration.trim()) next.duration = 'Indica la duración.'
-    else if (!Number.isInteger(duration) || duration < 30) {
-      next.duration = 'La duración mínima es de 30 minutos.'
+    else if (!Number.isInteger(duration) || duration < 5) {
+      next.duration = 'La duración mínima es de 5 minutos.'
     }
 
     setErrors(next)
@@ -209,8 +209,8 @@ export default function OwnerServicesPage() {
             <Input
               label="Duración (min)"
               type="number"
-              step="30"
-              min="30"
+              step="5"
+              min="5"
               inputMode="numeric"
               value={form.duration}
               onChange={update('duration')}

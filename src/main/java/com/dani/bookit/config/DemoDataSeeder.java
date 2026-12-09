@@ -53,8 +53,10 @@ public class DemoDataSeeder implements ApplicationRunner {
         User client = userRepository.save(new User(null, "Cliente Demo", CLIENT_EMAIL,
                 passwordEncoder.encode(DEMO_PASSWORD), "600333444", Role.CLIENT));
 
+        // slot_step_minutes = null: los datos de demo conservan el comportamiento
+        // anterior (huecos cada duración del servicio).
         Business business = businessRepository.save(new Business(null, "Peluquería Demo",
-                "Calle Mayor 1, Madrid", "910000000", "Peluquería", "09:00-20:00", true, owner));
+                "Calle Mayor 1, Madrid", "910000000", "Peluquería", "09:00-20:00", null, true, owner));
 
         Employee ana = employeeRepository.save(new Employee(null, "Ana", true, business, null));
         Employee luis = employeeRepository.save(new Employee(null, "Luis", true, business, null));

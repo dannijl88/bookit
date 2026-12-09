@@ -128,8 +128,9 @@ bookit/
 2. Carga el empleado, el servicio y valida que ambos estén activos y que el
    servicio pertenezca al negocio del empleado.
 3. Recorre los turnos semanales (`EmployeeSchedule`) del día.
-4. Avanza en pasos iguales a la duración del servicio (comportamiento actual;
-   G9 añadirá un paso configurable por negocio).
+4. Avanza en pasos de `business.slot_step_minutes` (15/30 desde el formulario
+   del owner, 5–120 en BD). Si es `NULL`, el paso es la duración del servicio,
+   que conserva el comportamiento anterior de los negocios existentes.
 5. Descarta los huecos que solapan citas no canceladas o bloqueos (`TimeOff`).
 
 La reserva (`AppointmentService.create`) vuelve a pedir los huecos y exige que
@@ -231,6 +232,9 @@ Restricciones destacadas:
 - `users.email` es único.
 - `employees` y `services` usan borrado lógico (`active`) para conservar
   historial.
+- `services.duration` exige un mínimo de 5 minutos (antes 30) y
+  `business.slot_step_minutes` admite `NULL` o un valor entre 5 y 120. `NULL`
+  significa usar la duración del servicio como paso entre huecos.
 
 ## 6. Migraciones Flyway
 
@@ -243,7 +247,7 @@ aplicada.
 | `V2__time_off.sql` | — | Tabla `time_off` + índice por empleado/rango. |
 | `V3__normalize_business_category_accents.sql` | — | Normaliza categorías sin tilde (DML). |
 | `V4__index_appointments_employee_datetime.sql` | G1 | Índice `appointments(employee_id, appointment_datetime)`. |
-| `V5` (pendiente) | G9 | `business.slot_step_minutes` + mínimo de duración 5. |
+| `V5__business_slot_step_and_service_min_duration.sql` | G9 | `business.slot_step_minutes` (NULL o 5–120) + mínimo de duración 5; elimina el check inline de 30 de V1 por definición, sin asumir su nombre. |
 | `V6` (pendiente) | G2 | `business.slug` + backfill + único. |
 | `V7` (pendiente) | G3a | Campos de invitado y consentimiento en la cita. |
 | `V8` (pendiente) | G3b | Hash y caducidad del token de gestión. |

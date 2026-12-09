@@ -11,7 +11,14 @@ import Button from '../../components/ui/Button'
 import { Input, Select } from '../../components/ui/FormControls'
 import { Alert } from '../../components/ui/Feedback'
 
-const EMPTY = { name: '', address: '', phone: '', category: '', openingHours: '' }
+const EMPTY = {
+  name: '',
+  address: '',
+  phone: '',
+  category: '',
+  openingHours: '',
+  slotStepMinutes: '30',
+}
 
 /**
  * Alta y resumen de la ficha del negocio.
@@ -52,6 +59,9 @@ function BusinessSummary({ business }) {
         <Detail label="Dirección" value={business.address} />
         <Detail label="Teléfono" value={business.phone} />
         <Detail label="Horario de apertura" value={business.openingHours} />
+        {business.slotStepMinutes != null && (
+          <Detail label="Paso de la agenda" value={`${business.slotStepMinutes} min`} />
+        )}
         <Detail label="Propietario" value={business.ownerName} />
       </dl>
 
@@ -112,6 +122,7 @@ function CreateBusinessForm({ onCreated }) {
         phone: form.phone.trim(),
         category: form.category,
         openingHours: form.openingHours.trim(),
+        slotStepMinutes: Number(form.slotStepMinutes),
       })
       toast.success('¡Negocio creado! Ya puedes añadir servicios y equipo.')
       setForm(EMPTY)
@@ -193,6 +204,16 @@ function CreateBusinessForm({ onCreated }) {
                 {category.emoji} {category.value}
               </option>
             ))}
+          </Select>
+
+          <Select
+            label="Paso de la agenda"
+            value={form.slotStepMinutes}
+            onChange={update('slotStepMinutes')}
+            hint="Cada cuántos minutos se ofrecen huecos. 30 min es lo habitual."
+          >
+            <option value="15">15 minutos</option>
+            <option value="30">30 minutos</option>
           </Select>
 
           <Button type="submit" loading={submitting} size="lg">

@@ -95,7 +95,7 @@ class BusinessCategoryMatchingTest {
 
 	private void business(String name, String category, boolean active) {
 		businessRepository.save(new Business(null, name, "Calle Mayor 1", "910000000", category,
-				"09:00-20:00", active, owner));
+				"09:00-20:00", null, active, owner));
 	}
 
 }

@@ -56,10 +56,40 @@ class FlywaySchemaValidationTest {
 				Integer.class);
 		assertThat(appliedV4).isEqualTo(1);
 
+		Integer appliedV5 = jdbcTemplate.queryForObject(
+				"select count(*) from flyway_schema_history where version = '5' and success = true",
+				Integer.class);
+		assertThat(appliedV5).isEqualTo(1);
+
 		Integer indexExists = jdbcTemplate.queryForObject(
 				"select count(*) from pg_indexes where indexname = 'idx_appointments_employee_datetime'",
 				Integer.class);
 		assertThat(indexExists).as("index on appointments(employee_id, appointment_datetime)").isEqualTo(1);
+
+		Integer slotStepColumn = jdbcTemplate.queryForObject(
+				"select count(*) from information_schema.columns "
+						+ "where table_name = 'business' and column_name = 'slot_step_minutes'",
+				Integer.class);
+		assertThat(slotStepColumn).as("business.slot_step_minutes should exist").isEqualTo(1);
+
+		Integer slotStepCheck = jdbcTemplate.queryForObject(
+				"select count(*) from pg_constraint where conname = 'ck_business_slot_step_minutes'",
+				Integer.class);
+		assertThat(slotStepCheck).as("check on slot_step_minutes").isEqualTo(1);
+
+		Integer durationCheck = jdbcTemplate.queryForObject(
+				"select count(*) from pg_constraint "
+						+ "where conrelid = 'services'::regclass and contype = 'c' "
+						+ "and pg_get_constraintdef(oid) = 'CHECK ((duration >= 5))'",
+				Integer.class);
+		assertThat(durationCheck).as("services.duration should require at least 5 minutes").isEqualTo(1);
+
+		Integer oldDurationCheck = jdbcTemplate.queryForObject(
+				"select count(*) from pg_constraint "
+						+ "where conrelid = 'services'::regclass and contype = 'c' "
+						+ "and pg_get_constraintdef(oid) like '%duration >= 30%'",
+				Integer.class);
+		assertThat(oldDurationCheck).as("old duration >= 30 check should be gone").isZero();
 
 		for (String table : new String[]{"appointments", "business", "employees",
 				"employee_schedule", "reviews", "services", "time_off", "users"}) {

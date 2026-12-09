@@ -35,6 +35,9 @@ public class Business {
     @Column(name = "opening_hours")
     private String openingHours;
 
+    @Column(name = "slot_step_minutes")
+    private Integer slotStepMinutes;
+
     @NotNull
     private Boolean active = true;
 
