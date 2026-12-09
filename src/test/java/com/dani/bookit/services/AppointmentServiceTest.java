@@ -6,6 +6,7 @@ import com.dani.bookit.dto.UpdateStatusDto;
 import com.dani.bookit.entities.*;
 import com.dani.bookit.events.EmailNotificationEvent;
 import com.dani.bookit.exceptions.AccessDeniedCustomException;
+import com.dani.bookit.exceptions.InvalidAppointmentDateTimeException;
 import com.dani.bookit.exceptions.InvalidAppointmentStatusException;
 import com.dani.bookit.exceptions.ResourceNotFoundException;
 import com.dani.bookit.exceptions.ScheduleOverlapException;
@@ -19,10 +20,13 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.ArgumentCaptor;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
 
+import java.time.Clock;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 
@@ -54,8 +58,12 @@ public class AppointmentServiceTest {
     @InjectMocks
     private AppointmentService appointmentService;
 
-    private static final LocalDateTime SLOT = LocalDateTime.now().plusDays(1)
-            .withHour(10).withMinute(0).withSecond(0).withNano(0);
+    private static final ZoneId ZONE = ZoneId.of("Europe/Madrid");
+    private static final LocalDateTime NOW = LocalDateTime.of(2026, 5, 20, 10, 0);
+    private static final LocalDateTime SLOT = NOW.plusDays(1);
+
+    @Spy
+    private Clock clock = Clock.fixed(NOW.atZone(ZONE).toInstant(), ZONE);
 
     @Test
     void create_savesPendingAppointment_whenSlotIsAvailable(){
@@ -81,7 +89,6 @@ public class AppointmentServiceTest {
 
     @Test
     void create_throws_whenSlotIsNotAvailable(){
-
         User client = user(10L, "Client", "client@mail.com");
         Business business = business(1L);
         Employee employee = employee(2L, "Ana", business);
@@ -95,6 +102,19 @@ public class AppointmentServiceTest {
 
         assertThatThrownBy(() -> appointmentService.create(dto, 10L))
                 .isInstanceOf(ScheduleOverlapException.class);
+
+        verify(repository, never()).save(any());
+
+    }
+
+    @Test
+    void create_throws_whenAppointmentDateIsInThePast(){
+
+        AppointmentRequestDto dto = new AppointmentRequestDto(NOW.minusDays(1), 3L, 2L);
+
+        assertThatThrownBy(() -> appointmentService.create(dto, 10L))
+                .isInstanceOf(InvalidAppointmentDateTimeException.class)
+                .hasMessageContaining("future");
 
         verify(repository, never()).save(any());
 

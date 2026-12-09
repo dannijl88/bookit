@@ -84,6 +84,10 @@ Algunas partes del proyecto en las que creo que vale la pena fijarse:
 
 - **Resiliencia en el envío de emails**: el envío de notificaciones está envuelto para que un fallo del proveedor de correo (caído, mal configurado, etc.) nunca haga fallar la operación de negocio principal (crear o cancelar una cita).
 
+- **Zona horaria y reloj inyectable**: `AvailabilityService`, `AppointmentService` y el seeder usan un bean `Clock` con zona configurable (`APP_TIMEZONE`, por defecto `Europe/Madrid`). Así “hoy” y la validación de citas futuras no dependen de que Render ejecute la JVM en UTC, y los tests pueden fijar el reloj.
+
+- **Rate limiting en memoria**: login y disponibilidad tienen límites por IP con respuesta `429` y `Retry-After`. Detrás del proxy de Render se lee la IP real de `X-Forwarded-For` solo con `TRUST_FORWARDED_HEADERS=true`; el estado es local a la instancia, suficiente para el plan gratuito de una sola instancia.
+
 ## Modelo de datos
 
 Seis entidades principales y sus relaciones:
@@ -133,6 +137,16 @@ spring.mail.password=${MAIL_PASSWORD}
 
 app.cors.allowed-origins=${CORS_ALLOWED_ORIGINS:http://localhost:5173}
 app.demo-seed=${DEMO_SEED:false}  # true carga datos de ejemplo (idempotente)
+
+app.timezone=${APP_TIMEZONE:Europe/Madrid}
+springdoc.api-docs.enabled=${SWAGGER_ENABLED:true}
+springdoc.swagger-ui.enabled=${SWAGGER_ENABLED:true}
+app.security.trust-forwarded-headers=${TRUST_FORWARDED_HEADERS:false}
+# Rate limiting (valores por defecto): login 10/15 min e IP; disponibilidad 60/min e IP.
+# app.rate-limit.login.max-attempts=${RATE_LIMIT_LOGIN_MAX_ATTEMPTS:10}
+# app.rate-limit.login.window-seconds=${RATE_LIMIT_LOGIN_WINDOW_SECONDS:900}
+# app.rate-limit.availability.max-requests=${RATE_LIMIT_AVAILABILITY_MAX_REQUESTS:60}
+# app.rate-limit.availability.window-seconds=${RATE_LIMIT_AVAILABILITY_WINDOW_SECONDS:60}
 ```
 
 3. Ejecuta la aplicación (añade `--spring.profiles.active=dev` para ver las consultas SQL):
@@ -198,6 +212,13 @@ La demo está desplegada con esta configuración en el plan gratuito de Render c
 | `MAIL_FROM` | No | Remitente de los correos (por defecto `noreply@bookit.com`). Debe ser una dirección permitida por tu proveedor SMTP (usuario autenticado o dominio verificado). |
 | `DB_POOL_SIZE` | No | Conexiones del pool de Hikari (por defecto 5, alineado con el límite de Neon). |
 | `DB_DDL_AUTO` | No | Estrategia de Hibernate (por defecto `validate`; Flyway es el dueño del esquema). |
+| `APP_TIMEZONE` | No | Zona horaria de la aplicación (por defecto `Europe/Madrid`). |
+| `SWAGGER_ENABLED` | No | `false` desactiva Swagger UI y `/v3/api-docs` (por defecto `true`). |
+| `TRUST_FORWARDED_HEADERS` | No | `true` detrás del proxy de Render para leer la IP real de `X-Forwarded-For`. No lo actives si el backend es accesible directamente. |
+| `RATE_LIMIT_LOGIN_MAX_ATTEMPTS` | No | Intentos de login por IP antes de devolver `429` (por defecto 10). |
+| `RATE_LIMIT_LOGIN_WINDOW_SECONDS` | No | Ventana del límite de login en segundos (por defecto 900). |
+| `RATE_LIMIT_AVAILABILITY_MAX_REQUESTS` | No | Peticiones de disponibilidad por IP antes de `429` (por defecto 60). |
+| `RATE_LIMIT_AVAILABILITY_WINDOW_SECONDS` | No | Ventana del límite de disponibilidad en segundos (por defecto 60). |
 
 > En el plan gratuito de Render el servicio se **duerme** por inactividad: la primera petición después de un rato puede tardar alrededor de un minuto (arranque en frío de la JVM).
 
@@ -207,6 +228,8 @@ El esquema lo versiona **Flyway**; Hibernate corre en `ddl-auto=validate` y solo
 
 - Las migraciones viven en `src/main/resources/db/migration` con el nombre `V<n>__descripcion.sql`.
 - `V1__baseline.sql` reproduce el esquema inicial (generado a partir del DDL real de Hibernate).
+- `V2__time_off.sql` añade la tabla de bloqueos y su índice; `V3__normalize_business_category_accents.sql` normaliza las categorías guardadas sin tilde.
+- `V4__index_appointments_employee_datetime.sql` añade el índice `appointments(employee_id, appointment_datetime)` que usan la disponibilidad y la agenda.
 - `spring.flyway.baseline-on-migrate=true` y `spring.flyway.baseline-version=1`: sobre una base **no vacía sin historial** (como la de la demo en Neon, que ya tenía las tablas) Flyway marca la V1 como aplicada **sin ejecutarla** y solo aplica migraciones nuevas (V2 en adelante). Sobre una base **vacía** (tests, entornos nuevos) ejecuta la V1 normalmente.
 - Para añadir cambios de esquema en el futuro, crea `V2__...sql`, `V3__...sql`, etc. (nunca edites una migración ya aplicada).
 
@@ -266,6 +289,7 @@ Los endpoints están agrupados por recurso, con su descripción, parámetros y r
 - [x] Preparación para Render (Dockerfile multi-stage, perfil `prod`, `PORT`, Actuator, datos de demo)
 - [x] Despliegue en Render + Neon (backend) y Vercel (frontend)
 - [x] Manejo del arranque en frío del plan gratuito (calentamiento, timeout ampliado y avisos en la UI)
+- [x] Índice de citas por empleado y fecha, reloj/zona horaria configurable, toggle de Swagger y rate limiting básico
 
 Fuera de alcance por ahora: integración de pagos reales — pendiente de decidir si el proyecto evoluciona hacia un lanzamiento real.
 

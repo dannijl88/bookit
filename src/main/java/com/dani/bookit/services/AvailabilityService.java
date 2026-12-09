@@ -11,6 +11,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -26,11 +27,12 @@ public class AvailabilityService {
     private final EmployeeScheduleRepository scheduleRepository;
     private final AppointmentRepository appointmentRepository;
     private final TimeOffRepository timeOffRepository;
+    private final Clock clock;
 
     @Transactional(readOnly = true)
     public List<LocalTime> getAvailableSlots(Long employeeId, Long serviceOfferingId, LocalDate date){
 
-        if(date.isBefore(LocalDate.now())){
+        if(date.isBefore(LocalDate.now(clock))){
             throw new ResourceNotFoundException("Cannot check availability for a past date: " + date);
         }
 

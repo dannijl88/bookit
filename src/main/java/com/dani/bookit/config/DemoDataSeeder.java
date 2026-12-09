@@ -11,6 +11,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -37,6 +38,7 @@ public class DemoDataSeeder implements ApplicationRunner {
     private final AppointmentRepository appointmentRepository;
     private final ReviewRepository reviewRepository;
     private final PasswordEncoder passwordEncoder;
+    private final Clock clock;
 
     @Override
     @Transactional
@@ -72,10 +74,10 @@ public class DemoDataSeeder implements ApplicationRunner {
         serviceOfferingRepository.save(new ServiceOffering(null, "Peinado",
                 "Peinado para eventos", 20.0, 45, true, business));
 
-        appointmentRepository.save(new Appointment(null, LocalDate.now().plusDays(1).atTime(10, 0),
+        appointmentRepository.save(new Appointment(null, LocalDate.now(clock).plusDays(1).atTime(10, 0),
                 null, Status.CONFIRMED, client, corte, ana));
         Appointment past = appointmentRepository.save(new Appointment(null,
-                LocalDate.now().minusDays(7).atTime(11, 0), null, Status.COMPLETED, client, tinte, luis));
+                LocalDate.now(clock).minusDays(7).atTime(11, 0), null, Status.COMPLETED, client, tinte, luis));
 
         reviewRepository.save(new Review(null, 5, "Todo perfecto, repetiré.", past));
 

@@ -51,6 +51,16 @@ class FlywaySchemaValidationTest {
 				Integer.class);
 		assertThat(appliedV3).isEqualTo(1);
 
+		Integer appliedV4 = jdbcTemplate.queryForObject(
+				"select count(*) from flyway_schema_history where version = '4' and success = true",
+				Integer.class);
+		assertThat(appliedV4).isEqualTo(1);
+
+		Integer indexExists = jdbcTemplate.queryForObject(
+				"select count(*) from pg_indexes where indexname = 'idx_appointments_employee_datetime'",
+				Integer.class);
+		assertThat(indexExists).as("index on appointments(employee_id, appointment_datetime)").isEqualTo(1);
+
 		for (String table : new String[]{"appointments", "business", "employees",
 				"employee_schedule", "reviews", "services", "time_off", "users"}) {
 			Integer exists = jdbcTemplate.queryForObject(

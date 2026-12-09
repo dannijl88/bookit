@@ -6,6 +6,7 @@ import com.dani.bookit.dto.UpdateStatusDto;
 import com.dani.bookit.entities.*;
 import com.dani.bookit.events.EmailNotificationEvent;
 import com.dani.bookit.exceptions.AccessDeniedCustomException;
+import com.dani.bookit.exceptions.InvalidAppointmentDateTimeException;
 import com.dani.bookit.exceptions.InvalidAppointmentStatusException;
 import com.dani.bookit.exceptions.ResourceNotFoundException;
 import com.dani.bookit.exceptions.ScheduleOverlapException;
@@ -20,6 +21,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.EnumSet;
 import java.util.List;
@@ -37,6 +40,7 @@ public class AppointmentService {
     private final AvailabilityService availabilityService;
     private final BusinessRepository businessRepository;
     private final ApplicationEventPublisher eventPublisher;
+    private final Clock clock;
 
     private static final Map<Status, Set<Status>> ALLOWED_TRANSITIONS = Map.of(
             Status.PENDING, EnumSet.of(Status.CONFIRMED, Status.CANCELLED),
@@ -48,6 +52,10 @@ public class AppointmentService {
     @Transactional
     @CacheEvict(value = "appointments", allEntries = true)
     public AppointmentResponseDto create(AppointmentRequestDto dto, Long userId){
+
+        if(!dto.getAppointmentDateTime().isAfter(LocalDateTime.now(clock))){
+            throw new InvalidAppointmentDateTimeException("Appointment date must be in the future");
+        }
 
         User user = userRepository.findById(userId).orElseThrow(() -> new ResourceNotFoundException("User not found with id:" + userId));
         ServiceOffering serviceOffering = serviceOfferingRepository.findById(dto.getServiceId()).orElseThrow(() ->

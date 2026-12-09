@@ -1,0 +1,328 @@
+# Arquitectura de Slotlyfy
+
+> Documento técnico del estado real del repositorio. Lo que no se puede
+> comprobar desde el código o la configuración versionada se marca como
+> **(por verificar)**.
+
+## 1. Vista general
+
+Slotlyfy (repositorio `bookit`) es una plataforma SaaS de reservas multi-negocio.
+Tiene dos partes desplegables:
+
+```
+Navegador
+   │  HTTPS
+   ▼
+Frontend React (Vercel)
+   │  HTTPS + JWT
+   ▼
+Backend Spring Boot (Docker en Render)
+   │  TLS
+   ▼
+PostgreSQL (Neon)
+```
+
+El backend expone una API REST bajo `/api/**`, documentada con OpenAPI/Swagger.
+El frontend es una SPA de React Router que consume esa API. La autenticación es
+stateless con JWT (HS256); no hay sesiones en servidor.
+
+## 2. Stack
+
+### Backend
+
+- Java 25.
+- Spring Boot 4.1.1 (Web MVC, Data JPA, Security, Cache, Mail, Validation, Actuator).
+- PostgreSQL 17 (Docker local; Neon en producción).
+- Flyway para versionar el esquema; Hibernate en `ddl-auto=validate`.
+- JWT con JJWT 0.13.
+- Lombok.
+- springdoc-openapi 3.0.0 (Swagger UI).
+- Maven Wrapper (`mvnw` / `mvnw.cmd`).
+
+### Frontend
+
+- React 19 + Vite 8.
+- React Router 7.
+- Tailwind CSS 4 (`@tailwindcss/vite`).
+- Axios.
+- `vite-plugin-pwa` (Workbox).
+- ESLint.
+
+### Infraestructura
+
+- Backend: Render, imagen Docker multi-stage (`Dockerfile`). Plan gratuito
+  **(por verificar: plan y región actuales)**.
+- Base de datos: Neon, conexión TLS con `?sslmode=require` **(por verificar:
+  plan, región y límite de conexiones actuales)**.
+- Frontend: Vercel **(por verificar: configuración exacta del proyecto y
+  variables de entorno)**.
+- Correo: SMTP de sandbox en desarrollo (Mailtrap). En producción se configura
+  por variables de entorno **(por verificar: proveedor real usado)**.
+
+## 3. Estructura del repositorio
+
+```
+bookit/
+├── Dockerfile
+├── docker-compose.yml
+├── pom.xml
+├── src/
+│   ├── main/java/com/dani/bookit/
+│   │   ├── config/          # OpenAPI, datos demo, reloj/zona horaria
+│   │   ├── controllers/     # API REST
+│   │   ├── dto/             # request/response DTOs
+│   │   ├── entities/        # entidades JPA
+│   │   ├── events/          # eventos y listener de email
+│   │   ├── exceptions/      # excepciones + GlobalExceptionHandler
+│   │   ├── mappers/         # mapeo entidad <-> DTO
+│   │   ├── ratelimit/       # rate limiting en memoria + resolución de IP
+│   │   ├── repositories/    # Spring Data JPA
+│   │   ├── security/        # JWT, SecurityFilterChain, CORS
+│   │   └── services/        # lógica de negocio
+│   ├── main/resources/
+│   │   ├── application.properties
+│   │   ├── application-dev.properties
+│   │   ├── application-prod.properties
+│   │   └── db/migration/    # V1..V4
+│   └── test/java/com/dani/bookit/
+└── slotlyfy-frontend/
+    ├── src/{api,auth,components,hooks,lib,pages,routes}
+    ├── public/
+    └── vite.config.js
+```
+
+## 4. Backend
+
+### 4.1 Capas
+
+- **Controllers**: validan la entrada con Bean Validation y delegan en services.
+  Los endpoints nuevos deben llevar anotaciones de Swagger (`@Operation`,
+  `@ApiResponse`, `@Tag`).
+- **Services**: contienen la lógica de negocio y las comprobaciones de propiedad
+  (`ownership`). Las operaciones que escriben usan `@Transactional`.
+- **Repositories**: Spring Data JPA. La creación de citas bloquea la fila del
+  empleado con `findByIdForUpdate` (`PESSIMISTIC_WRITE`) para evitar dos reservas
+  simultáneas en el mismo hueco.
+- **Mappers**: conversión manual entre entidades y DTOs.
+- **Exceptions**: `GlobalExceptionHandler` traduce excepciones de dominio a
+  respuestas HTTP (`400`, `403`, `404`, `409`, `429` desde el filtro, `500`).
+
+### 4.2 Seguridad
+
+- `SecurityFilterChain` en `security/SecurityConfig`.
+- JWT stateless: el token lleva el email (`sub`) y la caducidad. El login
+  devuelve `{ token, userId, role }`.
+- Autorización en dos capas:
+  - `@PreAuthorize` por rol en los controladores.
+  - Comprobación explícita de que el recurso pertenece al usuario autenticado
+    dentro de los services.
+- Rutas públicas: login/registro, catálogo de negocios, servicios, empleados,
+  reseñas, disponibilidad, Swagger (si está activo) y `/actuator/health`.
+- CORS configurable por `CORS_ALLOWED_ORIGINS`.
+
+### 4.3 Disponibilidad
+
+`AvailabilityService` calcula los huecos reales de un empleado para una fecha:
+
+1. Comprueba que la fecha no sea pasada, usando el reloj de la aplicación.
+2. Carga el empleado, el servicio y valida que ambos estén activos y que el
+   servicio pertenezca al negocio del empleado.
+3. Recorre los turnos semanales (`EmployeeSchedule`) del día.
+4. Avanza en pasos iguales a la duración del servicio (comportamiento actual;
+   G9 añadirá un paso configurable por negocio).
+5. Descarta los huecos que solapan citas no canceladas o bloqueos (`TimeOff`).
+
+La reserva (`AppointmentService.create`) vuelve a pedir los huecos y exige que
+la hora solicitada esté entre ellos. Además valida que la fecha sea futura con
+el `Clock` de la aplicación.
+
+### 4.4 Zona horaria
+
+Desde G1 la aplicación tiene un bean `Clock` (`config/TimeConfig`) con zona
+configurable:
+
+```properties
+app.timezone=${APP_TIMEZONE:Europe/Madrid}
+```
+
+`AvailabilityService`, `AppointmentService` y `DemoDataSeeder` usan
+`LocalDate.now(clock)` / `LocalDateTime.now(clock)`. Los tests unitarios usan un
+`Clock` fijo para no depender de la fecha real.
+
+Limitación conocida: se siguen guardando `LocalDateTime` (hora de pared) y hay
+una única zona global. Si en el futuro hay negocios en varias zonas horarias,
+habría que guardar UTC/`Instant` y una zona por negocio.
+
+### 4.5 Rate limiting
+
+`ratelimit/` contiene:
+
+- `InMemoryRateLimiter`: ventana deslizante en memoria por clave.
+- `ClientIpResolver`: obtiene la IP del cliente.
+- `RateLimitFilter`: aplica límites a `POST /api/auth/login` y
+  `GET /api/availability`, devuelve `429` con `Retry-After`.
+
+Configuración (todas con valor por defecto):
+
+```properties
+app.rate-limit.login.max-attempts=${RATE_LIMIT_LOGIN_MAX_ATTEMPTS:10}
+app.rate-limit.login.window-seconds=${RATE_LIMIT_LOGIN_WINDOW_SECONDS:900}
+app.rate-limit.availability.max-requests=${RATE_LIMIT_AVAILABILITY_MAX_REQUESTS:60}
+app.rate-limit.availability.window-seconds=${RATE_LIMIT_AVAILABILITY_WINDOW_SECONDS:60}
+app.security.trust-forwarded-headers=${TRUST_FORWARDED_HEADERS:false}
+```
+
+Detrás del proxy de Render hay que poner `TRUST_FORWARDED_HEADERS=true` para
+leer la IP real de la primera entrada de `X-Forwarded-For`; si no, todos los
+usuarios compartirían la IP del proxy. Solo debe activarse cuando el backend no
+sea accesible directamente, porque entonces un atacante podría falsear esa
+cabecera.
+
+Límites de la solución: el estado vive en memoria, se pierde al reiniciar o
+dormir el servicio y no se comparte entre instancias. Es válido para el plan
+gratuito de Render (una instancia); con varias instancias habría que usar Redis
+o base de datos.
+
+### 4.6 Caché y emails
+
+- Spring Cache en memoria. Los listados paginados de negocios y citas usan
+  `@Cacheable`; las escrituras invalidan con `@CacheEvict`.
+- Los emails se publican como eventos y se envían después del commit
+  (`@TransactionalEventListener(AFTER_COMMIT)`). Un fallo de correo no rompe la
+  operación de negocio.
+- Los emails actuales son texto plano (`SimpleMailMessage`). G7 añadirá HTML y
+  recordatorios programados.
+
+## 5. Modelo de datos
+
+Entidades principales:
+
+```
+User (CLIENT / BUSINESS_OWNER)
+ └── Business (1:N vía owner)
+      ├── Employee (1:N)
+      │    ├── EmployeeSchedule (1:N) — turnos semanales
+      │    └── TimeOff (1:N)          — bloqueos puntuales
+      ├── ServiceOffering (1:N)       — duración y precio
+      └── Appointment (vía Employee)
+           ├── client: User (nullable; G3a añadirá datos de invitado)
+           ├── serviceOffering: ServiceOffering
+           └── Review (1:1) — solo citas COMPLETED
+```
+
+Restricciones destacadas:
+
+- `appointments` tiene una columna generada `active_slot` y una única
+  `uk_employee_active_slot` para impedir dos citas activas del mismo empleado a
+  la misma hora.
+- `users.email` es único.
+- `employees` y `services` usan borrado lógico (`active`) para conservar
+  historial.
+
+## 6. Migraciones Flyway
+
+Viven en `src/main/resources/db/migration`. Nunca se edita una migración ya
+aplicada.
+
+| Versión | Grupo | Contenido |
+|---|---|---|
+| `V1__baseline.sql` | — | Esquema inicial completo. |
+| `V2__time_off.sql` | — | Tabla `time_off` + índice por empleado/rango. |
+| `V3__normalize_business_category_accents.sql` | — | Normaliza categorías sin tilde (DML). |
+| `V4__index_appointments_employee_datetime.sql` | G1 | Índice `appointments(employee_id, appointment_datetime)`. |
+| `V5` (pendiente) | G9 | `business.slot_step_minutes` + mínimo de duración 5. |
+| `V6` (pendiente) | G2 | `business.slug` + backfill + único. |
+| `V7` (pendiente) | G3a | Campos de invitado y consentimiento en la cita. |
+| `V8` (pendiente) | G3b | Hash y caducidad del token de gestión. |
+| `V9` (pendiente) | G7 | Control de recordatorios enviados. |
+| `V10` (pendiente) | G8 | Consentimiento de privacidad del usuario. |
+
+`spring.flyway.baseline-on-migrate=true` y `baseline-version=1` permiten que una
+base no vacía sin historial (la demo de Neon) marque la V1 como aplicada y solo
+ejecute las migraciones nuevas. En una base vacía se ejecutan todas.
+
+`FlywaySchemaValidationTest` arranca un PostgreSQL efímero con Testcontainers,
+aplica las migraciones y comprueba que Hibernate en `validate` acepta el
+esquema. También verifica que V1–V4 quedaron aplicadas y que el índice de V4
+existe.
+
+## 7. Frontend
+
+### 7.1 Rutas y páginas
+
+- Públicas: inicio, listado de negocios, ficha de negocio y flujo de reserva.
+- Autenticación: login y registro.
+- Cliente: mis citas y reseñas.
+- Propietario (`/panel`): negocio, servicios, equipo y citas.
+- Guards por rol en `routes/guards.jsx`.
+
+Las llamadas a la API están centralizadas en `src/api/` y el cliente HTTP en
+`src/lib/api.js`. La URL del backend se inyecta en build con `VITE_API_URL`.
+
+### 7.2 PWA y calidad
+
+- `vite-plugin-pwa` con `registerType: autoUpdate`.
+- Precarga JS, CSS, HTML, iconos y fuentes (`woff`, `woff2`).
+- Navegación SPA con fallback a `index.html`, excluyendo `/api/`.
+- `npm run verify` ejecuta lint y comprobaciones de lógica/contrato.
+- `npm run build` genera el bundle de producción.
+
+## 8. Configuración y despliegue
+
+### 8.1 Variables de entorno del backend
+
+| Variable | Obligatoria | Uso |
+|---|---|---|
+| `SPRING_DATASOURCE_URL` | Sí | URL JDBC (Neon con `?sslmode=require`). |
+| `SPRING_DATASOURCE_USERNAME` | Sí | Usuario de la base de datos. |
+| `SPRING_DATASOURCE_PASSWORD` | Sí | Contraseña de la base de datos. |
+| `JWT_SECRET` | Sí | Secreto HS256 (mínimo 32 caracteres). |
+| `CORS_ALLOWED_ORIGINS` | Sí | Origen(es) permitidos del frontend. |
+| `SPRING_PROFILES_ACTIVE` | No | `prod` para el perfil de producción. |
+| `DEMO_SEED` | No | `true` carga datos de ejemplo idempotentes. |
+| `APP_TIMEZONE` | No | Zona horaria (por defecto `Europe/Madrid`). |
+| `SWAGGER_ENABLED` | No | `false` desactiva Swagger/OpenAPI. |
+| `TRUST_FORWARDED_HEADERS` | No | `true` detrás del proxy de Render. |
+| `RATE_LIMIT_LOGIN_MAX_ATTEMPTS` | No | Intentos de login por IP (10). |
+| `RATE_LIMIT_LOGIN_WINDOW_SECONDS` | No | Ventana del login (900 s). |
+| `RATE_LIMIT_AVAILABILITY_MAX_REQUESTS` | No | Peticiones de disponibilidad por IP (60). |
+| `RATE_LIMIT_AVAILABILITY_WINDOW_SECONDS` | No | Ventana de disponibilidad (60 s). |
+| `DB_POOL_SIZE` | No | Conexiones Hikari (5). |
+| `DB_DDL_AUTO` | No | Estrategia Hibernate (`validate`). |
+| `MAIL_*`, `MAIL_FROM` | No | SMTP y remitente. Sin ellos no se envían correos. |
+
+### 8.2 Render
+
+- Servicio Web con runtime Docker.
+- Render inyecta `PORT`; el health check es `GET /actuator/health`.
+- El plan gratuito duerme el servicio por inactividad: la primera petición
+  puede tardar cerca de un minuto. Cualquier proceso programado futuro (G7)
+  deberá recuperar trabajo pendiente al arrancar.
+- Para el rate limiting detrás del proxy: `TRUST_FORWARDED_HEADERS=true`
+  **(por verificar en el panel de Render)**.
+
+### 8.3 Docker local
+
+`docker-compose.yml` levanta PostgreSQL + backend + frontend. Los secretos se
+leen de `.env` (ver `.env.example`). El backend espera a que PostgreSQL esté
+sano y Flyway aplica las migraciones al arrancar.
+
+## 9. Tests
+
+- Suite de backend: `.\mvnw.cmd test` (Windows) o `./mvnw test`.
+- Tests unitarios con JUnit 5, Mockito y AssertJ.
+- Tests de integración con Testcontainers (`postgres:17-alpine`), que requieren
+  Docker en marcha.
+- Los tests que dependen de la fecha usan un `Clock` fijo.
+- Frontend: `npm run verify` y `npm run build`.
+
+## 10. Decisiones y limitaciones actuales
+
+- Se guarda hora de pared (`LocalDateTime`) con una única zona global.
+- El rate limiting es en memoria y de una sola instancia.
+- No hay pagos reales.
+- La reserva sin cuenta, el slug público, la agenda del dueño, la
+  reprogramación, los recordatorios y el RGPD están planificados en los grupos
+  G2–G10.
+- El frontend actual es funcional y mobile-first, pero el rediseño visual
+  (dirección «Mostrador») se abordará en G10.

@@ -11,11 +11,14 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 
@@ -38,6 +41,12 @@ public class AvailabilityServiceTest {
     @Mock
     private TimeOffRepository timeOffRepository;
 
+    private static final ZoneId ZONE = ZoneId.of("Europe/Madrid");
+    private static final LocalDate TODAY = LocalDate.of(2026, 5, 20);
+
+    @Spy
+    private Clock clock = Clock.fixed(TODAY.atTime(10, 0).atZone(ZONE).toInstant(), ZONE);
+
     @InjectMocks
     private AvailabilityService availabilityService;
 
@@ -49,7 +58,7 @@ public class AvailabilityServiceTest {
         Business business = business(1L);
         Employee employee = employee(business);
         ServiceOffering serviceOffering = serviceOffering(business, 60);
-        LocalDate date = LocalDate.now().plusDays(1);
+        LocalDate date = TODAY.plusDays(1);
 
         when(employeeRepository.findById(1L)).thenReturn(Optional.of(employee));
         when(serviceOfferingRepository.findById(1L)).thenReturn(Optional.of(serviceOffering));
@@ -71,7 +80,7 @@ public class AvailabilityServiceTest {
         Business business = business(1L);
         Employee employee = employee(business);
         ServiceOffering serviceOffering = serviceOffering(business, 60);
-        LocalDate date = LocalDate.now().plusDays(1);
+        LocalDate date = TODAY.plusDays(1);
         Appointment appointment = appointment(date.atTime(11, 0), Status.PENDING, serviceOffering);
 
         when(employeeRepository.findById(1L)).thenReturn(Optional.of(employee));
@@ -94,7 +103,7 @@ public class AvailabilityServiceTest {
         Business business = business(1L);
         Employee employee = employee(business);
         ServiceOffering serviceOffering = serviceOffering(business, 60);
-        LocalDate date = LocalDate.now().plusDays(1);
+        LocalDate date = TODAY.plusDays(1);
         Appointment appointment = appointment(date.atTime(11, 0), Status.CANCELLED, serviceOffering);
 
         when(employeeRepository.findById(1L)).thenReturn(Optional.of(employee));
@@ -117,7 +126,7 @@ public class AvailabilityServiceTest {
         Business business = business(1L);
         Employee employee = employee(business);
         ServiceOffering serviceOffering = serviceOffering(business, 60);
-        LocalDate date = LocalDate.now().plusDays(1);
+        LocalDate date = TODAY.plusDays(1);
         Appointment appointment = appointment(date.atTime(10, 30), Status.PENDING, serviceOffering);
 
         when(employeeRepository.findById(1L)).thenReturn(Optional.of(employee));
@@ -139,7 +148,7 @@ public class AvailabilityServiceTest {
         Employee employee = employee(business);
         employee.setActive(false);
         ServiceOffering serviceOffering = serviceOffering(business, 60);
-        LocalDate date = LocalDate.now().plusDays(1);
+        LocalDate date = TODAY.plusDays(1);
 
         when(employeeRepository.findById(1L)).thenReturn(Optional.of(employee));
         when(serviceOfferingRepository.findById(1L)).thenReturn(Optional.of(serviceOffering));
@@ -157,7 +166,7 @@ public class AvailabilityServiceTest {
         Employee employee = employee(business);
         ServiceOffering serviceOffering = serviceOffering(business, 60);
         serviceOffering.setActive(false);
-        LocalDate date = LocalDate.now().plusDays(1);
+        LocalDate date = TODAY.plusDays(1);
 
         when(employeeRepository.findById(1L)).thenReturn(Optional.of(employee));
         when(serviceOfferingRepository.findById(1L)).thenReturn(Optional.of(serviceOffering));
@@ -175,7 +184,7 @@ public class AvailabilityServiceTest {
         business.setActive(false);
         Employee employee = employee(business);
         ServiceOffering serviceOffering = serviceOffering(business, 60);
-        LocalDate date = LocalDate.now().plusDays(1);
+        LocalDate date = TODAY.plusDays(1);
 
         when(employeeRepository.findById(1L)).thenReturn(Optional.of(employee));
         when(serviceOfferingRepository.findById(1L)).thenReturn(Optional.of(serviceOffering));
@@ -189,7 +198,7 @@ public class AvailabilityServiceTest {
     @Test
     void throws_whenDateIsInThePast(){
 
-        LocalDate date = LocalDate.now().minusDays(1);
+        LocalDate date = TODAY.minusDays(1);
 
         assertThatThrownBy(() -> availabilityService.getAvailableSlots(1L, 1L, date))
                 .isInstanceOf(ResourceNotFoundException.class)
@@ -204,7 +213,7 @@ public class AvailabilityServiceTest {
         Business business = business(1L);
         Employee employee = employee(business);
         ServiceOffering serviceOffering = serviceOffering(business, 60);
-        LocalDate date = LocalDate.now().plusDays(1);
+        LocalDate date = TODAY.plusDays(1);
         TimeOff timeOff = timeOff(date.atTime(0, 0), date.atTime(23, 59));
 
         when(employeeRepository.findById(1L)).thenReturn(Optional.of(employee));
@@ -226,7 +235,7 @@ public class AvailabilityServiceTest {
         Business business = business(1L);
         Employee employee = employee(business);
         ServiceOffering serviceOffering = serviceOffering(business, 60);
-        LocalDate date = LocalDate.now().plusDays(1);
+        LocalDate date = TODAY.plusDays(1);
         TimeOff timeOff = timeOff(date.atTime(10, 0), date.atTime(12, 0));
 
         when(employeeRepository.findById(1L)).thenReturn(Optional.of(employee));
@@ -249,7 +258,7 @@ public class AvailabilityServiceTest {
         Business business = business(1L);
         Employee employee = employee(business);
         ServiceOffering serviceOffering = serviceOffering(business, 60);
-        LocalDate date = LocalDate.now().plusDays(1);
+        LocalDate date = TODAY.plusDays(1);
         TimeOff timeOff = timeOff(date.atTime(12, 0), date.atTime(14, 0));
 
         when(employeeRepository.findById(1L)).thenReturn(Optional.of(employee));
