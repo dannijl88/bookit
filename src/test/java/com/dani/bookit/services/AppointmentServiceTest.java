@@ -13,10 +13,13 @@ import com.dani.bookit.exceptions.ScheduleOverlapException;
 import com.dani.bookit.repositories.AppointmentRepository;
 import com.dani.bookit.repositories.BusinessRepository;
 import com.dani.bookit.repositories.EmployeeRepository;
+import com.dani.bookit.repositories.EmployeeScheduleRepository;
 import com.dani.bookit.repositories.ServiceOfferingRepository;
+import com.dani.bookit.repositories.TimeOffRepository;
 import com.dani.bookit.repositories.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.ArgumentCaptor;
@@ -26,6 +29,7 @@ import org.springframework.context.ApplicationEventPublisher;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
@@ -33,6 +37,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -48,6 +53,10 @@ public class AppointmentServiceTest {
     private ServiceOfferingRepository serviceOfferingRepository;
     @Mock
     private EmployeeRepository employeeRepository;
+    @Mock
+    private EmployeeScheduleRepository employeeScheduleRepository;
+    @Mock
+    private TimeOffRepository timeOffRepository;
     @Mock
     private AvailabilityService availabilityService;
     @Mock
@@ -77,6 +86,11 @@ public class AppointmentServiceTest {
         when(userRepository.findById(10L)).thenReturn(Optional.of(client));
         when(serviceOfferingRepository.findById(3L)).thenReturn(Optional.of(serviceOffering));
         when(employeeRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(employee));
+        when(employeeScheduleRepository.findByEmployeeAndDayOfWeek(employee, SLOT.getDayOfWeek()))
+                .thenReturn(List.of(schedule(employee, 9, 12)));
+        when(repository.findByEmployeeAndAppointmentDatetimeBetween(any(), any(), any())).thenReturn(List.of());
+        when(timeOffRepository.findByEmployeeAndStartDatetimeLessThanAndEndDatetimeGreaterThan(any(), any(), any()))
+                .thenReturn(List.of());
         when(availabilityService.getAvailableSlots(2L, 3L, SLOT.toLocalDate())).thenReturn(List.of(SLOT.toLocalTime()));
 
         AppointmentResponseDto result = appointmentService.create(dto, 10L);
@@ -84,6 +98,13 @@ public class AppointmentServiceTest {
         assertThat(result.getStatus()).isEqualTo(Status.PENDING);
         verify(repository).save(any(Appointment.class));
         verify(eventPublisher).publishEvent(any(EmailNotificationEvent.class));
+
+        InOrder inOrder = inOrder(employeeRepository, employeeScheduleRepository, repository, timeOffRepository);
+        inOrder.verify(employeeRepository).findByIdForUpdate(2L);
+        inOrder.verify(employeeScheduleRepository).findByEmployeeAndDayOfWeek(employee, SLOT.getDayOfWeek());
+        inOrder.verify(repository).findByEmployeeAndAppointmentDatetimeBetween(any(), any(), any());
+        inOrder.verify(timeOffRepository)
+                .findByEmployeeAndStartDatetimeLessThanAndEndDatetimeGreaterThan(any(), any(), any());
 
     }
 
@@ -105,6 +126,90 @@ public class AppointmentServiceTest {
 
         verify(repository, never()).save(any());
 
+    }
+
+    @Test
+    void create_rejectsSecondAppointment_whenItOverlapsFirstOneEvenIfSlotListContainsIt(){
+
+        User client = user(10L, "Client", "client@mail.com");
+        Business business = business(1L);
+        business.setSlotStepMinutes(30);
+        Employee employee = employee(2L, "Ana", business);
+        ServiceOffering serviceOffering = serviceOffering(3L, "Corte", business);
+        LocalDateTime firstAppointment = SLOT.toLocalDate().atTime(10, 0);
+        LocalDateTime secondAppointment = SLOT.toLocalDate().atTime(10, 30);
+        Appointment existing = appointment(50L, Status.CONFIRMED, firstAppointment, serviceOffering, employee);
+        AppointmentRequestDto dto = new AppointmentRequestDto(secondAppointment, 3L, 2L);
+
+        when(userRepository.findById(10L)).thenReturn(Optional.of(client));
+        when(serviceOfferingRepository.findById(3L)).thenReturn(Optional.of(serviceOffering));
+        when(employeeRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(employee));
+        when(employeeScheduleRepository.findByEmployeeAndDayOfWeek(employee, SLOT.getDayOfWeek()))
+                .thenReturn(List.of(schedule(employee, 9, 12)));
+        when(repository.findByEmployeeAndAppointmentDatetimeBetween(any(), any(), any()))
+                .thenReturn(List.of(existing));
+        // La lista de huecos se falsea a propósito: aunque contenga las 10:30,
+        // la validación del intervalo real debe rechazar el solape.
+        when(availabilityService.getAvailableSlots(2L, 3L, SLOT.toLocalDate()))
+                .thenReturn(List.of(secondAppointment.toLocalTime()));
+
+        assertThatThrownBy(() -> appointmentService.create(dto, 10L))
+                .isInstanceOf(ScheduleOverlapException.class)
+                .hasMessage("Slot not available");
+
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void create_rejectsAppointment_whenItDoesNotFitInSchedule(){
+
+        User client = user(10L, "Client", "client@mail.com");
+        Business business = business(1L);
+        Employee employee = employee(2L, "Ana", business);
+        ServiceOffering serviceOffering = serviceOffering(3L, "Corte", business);
+        LocalDateTime start = SLOT.toLocalDate().atTime(11, 30);
+        AppointmentRequestDto dto = new AppointmentRequestDto(start, 3L, 2L);
+
+        when(userRepository.findById(10L)).thenReturn(Optional.of(client));
+        when(serviceOfferingRepository.findById(3L)).thenReturn(Optional.of(serviceOffering));
+        when(employeeRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(employee));
+        when(employeeScheduleRepository.findByEmployeeAndDayOfWeek(employee, SLOT.getDayOfWeek()))
+                .thenReturn(List.of(schedule(employee, 9, 12)));
+        when(availabilityService.getAvailableSlots(2L, 3L, SLOT.toLocalDate()))
+                .thenReturn(List.of(start.toLocalTime()));
+
+        assertThatThrownBy(() -> appointmentService.create(dto, 10L))
+                .isInstanceOf(ScheduleOverlapException.class);
+
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void create_rejectsAppointment_whenTimeOffOverlaps(){
+
+        User client = user(10L, "Client", "client@mail.com");
+        Business business = business(1L);
+        Employee employee = employee(2L, "Ana", business);
+        ServiceOffering serviceOffering = serviceOffering(3L, "Corte", business);
+        LocalDateTime start = SLOT.toLocalDate().atTime(10, 30);
+        AppointmentRequestDto dto = new AppointmentRequestDto(start, 3L, 2L);
+        TimeOff timeOff = timeOff(SLOT.toLocalDate().atTime(10, 0), SLOT.toLocalDate().atTime(11, 0), employee);
+
+        when(userRepository.findById(10L)).thenReturn(Optional.of(client));
+        when(serviceOfferingRepository.findById(3L)).thenReturn(Optional.of(serviceOffering));
+        when(employeeRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(employee));
+        when(employeeScheduleRepository.findByEmployeeAndDayOfWeek(employee, SLOT.getDayOfWeek()))
+                .thenReturn(List.of(schedule(employee, 9, 12)));
+        when(repository.findByEmployeeAndAppointmentDatetimeBetween(any(), any(), any())).thenReturn(List.of());
+        when(timeOffRepository.findByEmployeeAndStartDatetimeLessThanAndEndDatetimeGreaterThan(any(), any(), any()))
+                .thenReturn(List.of(timeOff));
+        when(availabilityService.getAvailableSlots(2L, 3L, SLOT.toLocalDate()))
+                .thenReturn(List.of(start.toLocalTime()));
+
+        assertThatThrownBy(() -> appointmentService.create(dto, 10L))
+                .isInstanceOf(ScheduleOverlapException.class);
+
+        verify(repository, never()).save(any());
     }
 
     @Test
@@ -318,17 +423,37 @@ public class AppointmentServiceTest {
     private Appointment appointment(Long id, Status status){
         Business business = business(1L);
         Employee employee = employee(2L, "Ana", business);
-        User client = user(10L, "Client", "client@mail.com");
         ServiceOffering serviceOffering = serviceOffering(3L, "Corte", business);
+        return appointment(id, status, SLOT, serviceOffering, employee);
+    }
 
+    private Appointment appointment(Long id, Status status, LocalDateTime start,
+                                    ServiceOffering serviceOffering, Employee employee){
         Appointment appointment = new Appointment();
         appointment.setId(id);
         appointment.setStatus(status);
         appointment.setEmployee(employee);
-        appointment.setClient(client);
+        appointment.setClient(user(10L, "Client", "client@mail.com"));
         appointment.setServiceOffering(serviceOffering);
-        appointment.setAppointmentDatetime(SLOT);
+        appointment.setAppointmentDatetime(start);
         return appointment;
+    }
+
+    private EmployeeSchedule schedule(Employee employee, int startHour, int endHour){
+        EmployeeSchedule schedule = new EmployeeSchedule();
+        schedule.setEmployee(employee);
+        schedule.setDayOfWeek(SLOT.getDayOfWeek());
+        schedule.setStartTime(LocalTime.of(startHour, 0));
+        schedule.setEndTime(LocalTime.of(endHour, 0));
+        return schedule;
+    }
+
+    private TimeOff timeOff(LocalDateTime start, LocalDateTime end, Employee employee){
+        TimeOff timeOff = new TimeOff();
+        timeOff.setStartDatetime(start);
+        timeOff.setEndDatetime(end);
+        timeOff.setEmployee(employee);
+        return timeOff;
     }
 
 }

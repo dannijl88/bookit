@@ -37,6 +37,8 @@ public class AppointmentService {
     private final UserRepository userRepository;
     private final ServiceOfferingRepository serviceOfferingRepository;
     private final EmployeeRepository employeeRepository;
+    private final EmployeeScheduleRepository employeeScheduleRepository;
+    private final TimeOffRepository timeOffRepository;
     private final AvailabilityService availabilityService;
     private final BusinessRepository businessRepository;
     private final ApplicationEventPublisher eventPublisher;
@@ -71,10 +73,17 @@ public class AppointmentService {
         if(!Boolean.TRUE.equals(employee.getBusiness().getActive())){
             throw new ResourceNotFoundException("Business is not active with id: " + employee.getBusiness().getId());
         }
+
         List<LocalTime> availableSlots = availabilityService.getAvailableSlots(dto.getEmployeeId(), dto.getServiceId(), dto.getAppointmentDateTime().toLocalDate());
         if(!availableSlots.contains(dto.getAppointmentDateTime().toLocalTime())){
             throw new ScheduleOverlapException("Slot not available");
         }
+
+        // Además de estar en la lista de huecos, el intervalo completo debe caber
+        // en un turno y no solaparse con citas activas ni bloqueos. El bloqueo
+        // pesimista del empleado se tomó arriba, antes de leer este estado, para
+        // que dos reservas concurrentes no validen a la vez contra los mismos datos.
+        validateRequestedInterval(employee, serviceOffering, dto.getAppointmentDateTime());
         Appointment newAppointment = AppointmentMapper.toEntity(dto, serviceOffering, employee, user);
         newAppointment.setStatus(Status.PENDING);
         repository.save(newAppointment);
@@ -139,6 +148,53 @@ public class AppointmentService {
         }
 
         return repository.findByEmployee_Business(business, pageable).map(AppointmentMapper::toDto);
+    }
+
+    /**
+     * Valida el intervalo real de la cita además de la lista de huecos:
+     * debe caber completo en un turno, no solaparse con citas activas y no
+     * tocar ningún bloqueo. La lista de huecos se sigue comprobando después
+     * para exigir que el inicio esté alineado con el paso del negocio.
+     */
+    private void validateRequestedInterval(Employee employee, ServiceOffering serviceOffering,
+                                           LocalDateTime start) {
+        LocalDateTime end = start.plusMinutes(serviceOffering.getDuration());
+        if (end.toLocalDate().isAfter(start.toLocalDate())) {
+            throw new ScheduleOverlapException("Slot not available");
+        }
+
+        LocalTime startTime = start.toLocalTime();
+        LocalTime endTime = end.toLocalTime();
+        boolean withinSchedule = employeeScheduleRepository
+                .findByEmployeeAndDayOfWeek(employee, start.getDayOfWeek())
+                .stream()
+                .anyMatch(schedule -> !startTime.isBefore(schedule.getStartTime())
+                        && !endTime.isAfter(schedule.getEndTime()));
+        if (!withinSchedule) {
+            throw new ScheduleOverlapException("Slot not available");
+        }
+
+        LocalDateTime startOfDay = start.toLocalDate().atStartOfDay();
+        LocalDateTime endOfDay = start.toLocalDate().atTime(LocalTime.MAX);
+        boolean overlaps = repository
+                .findByEmployeeAndAppointmentDatetimeBetween(employee, startOfDay, endOfDay)
+                .stream()
+                .filter(appointment -> appointment.getStatus() != Status.CANCELLED)
+                .anyMatch(appointment -> {
+                    LocalDateTime appointmentStart = appointment.getAppointmentDatetime();
+                    LocalDateTime appointmentEnd = appointmentStart
+                            .plusMinutes(appointment.getServiceOffering().getDuration());
+                    return start.isBefore(appointmentEnd) && appointmentStart.isBefore(end);
+                });
+        if (overlaps) {
+            throw new ScheduleOverlapException("Slot not available");
+        }
+
+        if (!timeOffRepository
+                .findByEmployeeAndStartDatetimeLessThanAndEndDatetimeGreaterThan(employee, end, start)
+                .isEmpty()) {
+            throw new ScheduleOverlapException("Slot not available");
+        }
     }
 
     private void publishAppointmentEmail(String to, String subject, String body){

@@ -133,9 +133,11 @@ bookit/
    que conserva el comportamiento anterior de los negocios existentes.
 5. Descarta los huecos que solapan citas no canceladas o bloqueos (`TimeOff`).
 
-La reserva (`AppointmentService.create`) vuelve a pedir los huecos y exige que
-la hora solicitada esté entre ellos. Además valida que la fecha sea futura con
-el `Clock` de la aplicación.
+La reserva (`AppointmentService.create`) toma un bloqueo pesimista del empleado
+(`findByIdForUpdate`), vuelve a pedir los huecos y exige que la hora solicitada
+esté entre ellos. Después valida otra vez el intervalo completo: que quepa en un
+turno y que no solape citas activas ni bloqueos. Además valida que la fecha sea
+futura con el `Clock` de la aplicación.
 
 ### 4.4 Zona horaria
 
