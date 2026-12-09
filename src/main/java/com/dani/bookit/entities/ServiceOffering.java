@@ -32,7 +32,7 @@ public class ServiceOffering {
     private Double price;
 
     @NotNull
-    @Min(30)
+    @Min(5)
     private Integer duration;
 
     @NotNull
