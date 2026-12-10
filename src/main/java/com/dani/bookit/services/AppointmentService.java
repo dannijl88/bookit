@@ -2,6 +2,7 @@ package com.dani.bookit.services;
 
 import com.dani.bookit.dto.AppointmentRequestDto;
 import com.dani.bookit.dto.AppointmentResponseDto;
+import com.dani.bookit.dto.ManualAppointmentRequestDto;
 import com.dani.bookit.dto.UpdateStatusDto;
 import com.dani.bookit.entities.*;
 import com.dani.bookit.events.EmailNotificationEvent;
@@ -60,19 +61,7 @@ public class AppointmentService {
         }
 
         User user = userRepository.findById(userId).orElseThrow(() -> new ResourceNotFoundException("User not found with id:" + userId));
-        ServiceOffering serviceOffering = serviceOfferingRepository.findById(dto.getServiceId()).orElseThrow(() ->
-                new ResourceNotFoundException("Service offering not found with id:" + dto.getServiceId()));
-        Employee employee = employeeRepository.findByIdForUpdate(dto.getEmployeeId()).orElseThrow(() ->
-                new ResourceNotFoundException("Employee not found with id:" + dto.getEmployeeId()));
-        if(!Boolean.TRUE.equals(employee.getActive())){
-            throw new ResourceNotFoundException("Employee is not active with id: " + dto.getEmployeeId());
-        }
-        if(!Boolean.TRUE.equals(serviceOffering.getActive())){
-            throw new ResourceNotFoundException("Service offering is not active with id: " + dto.getServiceId());
-        }
-        if(!Boolean.TRUE.equals(employee.getBusiness().getActive())){
-            throw new ResourceNotFoundException("Business is not active with id: " + employee.getBusiness().getId());
-        }
+        BookingOffer offer = lockAndValidateOffer(dto.getEmployeeId(), dto.getServiceId());
 
         List<LocalTime> availableSlots = availabilityService.getAvailableSlots(dto.getEmployeeId(), dto.getServiceId(), dto.getAppointmentDateTime().toLocalDate());
         if(!availableSlots.contains(dto.getAppointmentDateTime().toLocalTime())){
@@ -83,14 +72,65 @@ public class AppointmentService {
         // en un turno y no solaparse con citas activas ni bloqueos. El bloqueo
         // pesimista del empleado se tomó arriba, antes de leer este estado, para
         // que dos reservas concurrentes no validen a la vez contra los mismos datos.
-        validateRequestedInterval(employee, serviceOffering, dto.getAppointmentDateTime());
-        Appointment newAppointment = AppointmentMapper.toEntity(dto, serviceOffering, employee, user);
+        validateRequestedInterval(offer.employee(), offer.serviceOffering(), dto.getAppointmentDateTime());
+        Appointment newAppointment = AppointmentMapper.toEntity(
+                dto, offer.serviceOffering(), offer.employee(), user);
         newAppointment.setStatus(Status.PENDING);
         repository.save(newAppointment);
         // Si en el futuro la cita es de invitado y no deja email, el helper no
         // publica nada y la creacion termina igualmente.
         publishAppointmentEmail(newAppointment.getContactEmail(), "Cita creada", "Tu cita ha sido creada para el " + dto.getAppointmentDateTime());
         return AppointmentMapper.toDto(newAppointment);
+
+    }
+
+    /**
+     * Cita creada manualmente por el propietario. Es siempre de invitado: no se
+     * vincula a ninguna cuenta existente por email.
+     *
+     * A diferencia de la reserva pública, el dueño puede elegir cualquier hora
+     * libre múltiplo de 5 minutos (no está limitado al paso de huecos
+     * sugeridos), pero el intervalo completo debe caber en un turno y no
+     * solaparse con citas activas ni bloqueos. Nace CONFIRMED.
+     */
+    @Transactional
+    @CacheEvict(value = "appointments", allEntries = true)
+    public AppointmentResponseDto createManual(Long businessId, ManualAppointmentRequestDto dto, Long userId){
+
+        Business business = businessRepository.findById(businessId).orElseThrow(() ->
+                new ResourceNotFoundException("Business not found with id: " + businessId));
+        if(!business.getOwner().getId().equals(userId)){
+            throw new AccessDeniedCustomException("You don't have permission");
+        }
+
+        LocalDateTime start = dto.getAppointmentDateTime();
+        if(!start.isAfter(LocalDateTime.now(clock))){
+            throw new InvalidAppointmentDateTimeException("Appointment date must be in the future");
+        }
+        if(start.getMinute() % 5 != 0 || start.getSecond() != 0 || start.getNano() != 0){
+            throw new InvalidAppointmentDateTimeException(
+                    "Appointment time must be a multiple of 5 minutes");
+        }
+
+        BookingOffer offer = lockAndValidateOffer(dto.getEmployeeId(), dto.getServiceId());
+        if(!offer.employee().getBusiness().getId().equals(businessId)){
+            throw new ResourceNotFoundException("Employee not found with id: " + dto.getEmployeeId());
+        }
+
+        validateRequestedInterval(offer.employee(), offer.serviceOffering(), start);
+
+        Appointment appointment = new Appointment();
+        appointment.setAppointmentDatetime(start);
+        appointment.setEmployee(offer.employee());
+        appointment.setServiceOffering(offer.serviceOffering());
+        appointment.setStatus(Status.CONFIRMED);
+        appointment.setGuestName(dto.getGuestName().trim());
+        appointment.setGuestPhone(dto.getGuestPhone());
+        appointment.setGuestEmail(normalizeEmail(dto.getGuestEmail()));
+        repository.save(appointment);
+        // Solo se envia si hay email; publishStatusEmail usa getContactEmail().
+        publishStatusEmail(appointment);
+        return AppointmentMapper.toOwnerDto(appointment);
 
     }
 
@@ -154,6 +194,40 @@ public class AppointmentService {
         // El propietario si necesita el telefono/email para contactar al cliente
         // o al invitado; el resto de respuestas usan la variante segura.
         return repository.findByEmployee_Business(business, pageable).map(AppointmentMapper::toOwnerDto);
+    }
+
+    /**
+     * Bloqueo pesimista del empleado + comprobaciones comunes de creación:
+     * empleado, servicio y negocio activos, y servicio perteneciente al mismo
+     * negocio que el empleado. Se ejecuta antes de leer horarios, citas o
+     * bloqueos para que dos creaciones concurrentes no validen a la vez contra
+     * el mismo estado.
+     */
+    private BookingOffer lockAndValidateOffer(Long employeeId, Long serviceId){
+        ServiceOffering serviceOffering = serviceOfferingRepository.findById(serviceId).orElseThrow(() ->
+                new ResourceNotFoundException("Service offering not found with id:" + serviceId));
+        Employee employee = employeeRepository.findByIdForUpdate(employeeId).orElseThrow(() ->
+                new ResourceNotFoundException("Employee not found with id:" + employeeId));
+        if(!Boolean.TRUE.equals(employee.getActive())){
+            throw new ResourceNotFoundException("Employee is not active with id: " + employeeId);
+        }
+        if(!Boolean.TRUE.equals(serviceOffering.getActive())){
+            throw new ResourceNotFoundException("Service offering is not active with id: " + serviceId);
+        }
+        if(!Boolean.TRUE.equals(employee.getBusiness().getActive())){
+            throw new ResourceNotFoundException("Business is not active with id: " + employee.getBusiness().getId());
+        }
+        if(!serviceOffering.getBusiness().getId().equals(employee.getBusiness().getId())){
+            throw new ResourceNotFoundException("The service does not belong to the same business as the employee");
+        }
+        return new BookingOffer(employee, serviceOffering);
+    }
+
+    private String normalizeEmail(String email){
+        return email == null || email.isBlank() ? null : email.trim();
+    }
+
+    private record BookingOffer(Employee employee, ServiceOffering serviceOffering) {
     }
 
     /**

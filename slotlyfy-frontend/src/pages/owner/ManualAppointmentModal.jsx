@@ -1,0 +1,381 @@
+import { useEffect, useMemo, useState } from 'react'
+import { appointmentApi, businessApi } from '../../api'
+import useAsync from '../../hooks/useAsync'
+import { useToast } from '../../hooks/useToast'
+import { extractApiError } from '../../lib/errors'
+import {
+  addDays,
+  buildAppointmentDateTime,
+  formatDuration,
+  formatLongDate,
+  isSlotInPast,
+  slotToShortTime,
+  startOfToday,
+  toDateInputValue,
+} from '../../lib/format'
+import Modal from '../../components/ui/Modal'
+import Button from '../../components/ui/Button'
+import { Input, Select } from '../../components/ui/FormControls'
+import { Alert, LoadingBlock } from '../../components/ui/Feedback'
+
+const DAYS_OFFERED = 14
+const FORM_ID = 'manual-appointment-form'
+
+/**
+ * Alta manual de una cita por parte del propietario.
+ *
+ * Siempre crea una cita de invitado (nombre + teléfono obligatorios, email
+ * opcional). La cuadrícula muestra los huecos sugeridos por el backend, pero
+ * el campo "otra hora" permite cualquier hora múltiplo de 5 minutos: el
+ * servidor valida que quepa en un turno y que no solape con citas ni bloqueos.
+ */
+export default function ManualAppointmentModal({ open, onClose, business, onCreated }) {
+  const toast = useToast()
+
+  const [serviceId, setServiceId] = useState('')
+  const [employeeId, setEmployeeId] = useState('')
+  const [date, setDate] = useState('')
+  const [slot, setSlot] = useState('')
+  const [customTime, setCustomTime] = useState('')
+  const [guestName, setGuestName] = useState('')
+  const [guestPhone, setGuestPhone] = useState('')
+  const [guestEmail, setGuestEmail] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const [formError, setFormError] = useState(null)
+  const [fieldErrors, setFieldErrors] = useState({})
+
+  useEffect(() => {
+    if (!open) return
+    setServiceId('')
+    setEmployeeId('')
+    setDate(toDateInputValue(addDays(startOfToday(), 1)))
+    setSlot('')
+    setCustomTime('')
+    setGuestName('')
+    setGuestPhone('')
+    setGuestEmail('')
+    setSubmitting(false)
+    setFormError(null)
+    setFieldErrors({})
+  }, [open])
+
+  const services = useAsync(
+    () => (business ? businessApi.getBusinessServices(business.id) : Promise.resolve([])),
+    [business?.id],
+    { immediate: open && Boolean(business) },
+  )
+  const employees = useAsync(
+    () => (business ? businessApi.getBusinessEmployees(business.id) : Promise.resolve([])),
+    [business?.id],
+    { immediate: open && Boolean(business) },
+  )
+
+  const serviceList = useMemo(
+    () => (services.data || []).filter((item) => item.active !== false),
+    [services.data],
+  )
+  const employeeList = useMemo(
+    () => (employees.data || []).filter((item) => item.active !== false),
+    [employees.data],
+  )
+
+  const {
+    data: rawSlots,
+    loading: slotsLoading,
+    errorMessage: slotsError,
+    reload: reloadSlots,
+  } = useAsync(
+    () => appointmentApi.getAvailability({ employeeId, serviceOfferingId: serviceId, date }),
+    [serviceId, employeeId, date],
+    { immediate: open && Boolean(serviceId && employeeId && date) },
+  )
+
+  const slots = useMemo(() => {
+    const list = Array.isArray(rawSlots) ? rawSlots : []
+    return date === toDateInputValue(new Date()) ? list.filter((s) => !isSlotInPast(date, s)) : list
+  }, [rawSlots, date])
+
+  const chosenTime = customTime || slot
+  const selectedService = serviceList.find((item) => String(item.id) === String(serviceId))
+  const selectedEmployee = employeeList.find((item) => String(item.id) === String(employeeId))
+
+  const handleSubmit = async (event) => {
+    event.preventDefault()
+
+    const errors = {}
+    if (!serviceId) errors.serviceId = 'Elige un servicio.'
+    if (!employeeId) errors.employeeId = 'Elige un profesional.'
+    if (!date) errors.date = 'Elige un día.'
+    if (!chosenTime) errors.time = 'Elige una hora de la cuadrícula o escribe otra.'
+    if (!guestName.trim()) errors.guestName = 'Escribe el nombre del cliente.'
+    if (!guestPhone.trim()) errors.guestPhone = 'Escribe el teléfono del cliente.'
+    if (guestEmail.trim() && !/^\S+@\S+\.\S+$/.test(guestEmail.trim())) {
+      errors.guestEmail = 'El email no tiene un formato válido.'
+    }
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors)
+      return
+    }
+
+    setFieldErrors({})
+    setFormError(null)
+    setSubmitting(true)
+    try {
+      const appointment = await appointmentApi.createManualAppointment({
+        businessId: business.id,
+        employeeId: Number(employeeId),
+        serviceId: Number(serviceId),
+        appointmentDateTime: buildAppointmentDateTime(date, chosenTime),
+        guestName: guestName.trim(),
+        guestPhone: guestPhone.trim(),
+        guestEmail: guestEmail.trim() || null,
+      })
+      toast.success(`Cita de ${appointment.clientName} creada y confirmada.`)
+      onCreated?.(appointment)
+    } catch (error) {
+      setFormError(extractApiError(error, 'No hemos podido crear la cita.'))
+      // 409: la hora se ocupó o no cabe en el turno. Refrescamos la cuadrícula.
+      if (error?.response?.status === 409) reloadSlots()
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      size="lg"
+      title="Nueva cita"
+      description="Reserva manual para un cliente sin cuenta. Nace confirmada."
+      footer={
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <Button variant="ghost" onClick={onClose} disabled={submitting}>
+            Cancelar
+          </Button>
+          <Button type="submit" form={FORM_ID} loading={submitting}>
+            {submitting ? 'Creando…' : 'Crear cita'}
+          </Button>
+        </div>
+      }
+    >
+      <form id={FORM_ID} onSubmit={handleSubmit} className="space-y-5" noValidate>
+        {formError && (
+          <Alert tone="error" title="No hemos podido crear la cita">
+            {formError}
+          </Alert>
+        )}
+
+        {services.errorMessage && <Alert tone="error">{services.errorMessage}</Alert>}
+        {employees.errorMessage && <Alert tone="error">{employees.errorMessage}</Alert>}
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Select
+            label="Servicio"
+            value={serviceId}
+            onChange={(event) => {
+              setServiceId(event.target.value)
+              setSlot('')
+              setCustomTime('')
+            }}
+            placeholder="Selecciona un servicio"
+            error={fieldErrors.serviceId}
+            required
+            disabled={services.loading}
+          >
+            {serviceList.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.name} · {formatDuration(item.duration)}
+              </option>
+            ))}
+          </Select>
+
+          <Select
+            label="Profesional"
+            value={employeeId}
+            onChange={(event) => {
+              setEmployeeId(event.target.value)
+              setSlot('')
+              setCustomTime('')
+            }}
+            placeholder="Selecciona un profesional"
+            error={fieldErrors.employeeId}
+            required
+            disabled={employees.loading}
+          >
+            {employeeList.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.name}
+              </option>
+            ))}
+          </Select>
+        </div>
+
+        {services.loading && <LoadingBlock label="Cargando servicios…" />}
+        {!services.loading && serviceList.length === 0 && (
+          <Alert tone="warning">Este negocio todavía no tiene servicios activos.</Alert>
+        )}
+        {!employees.loading && employeeList.length === 0 && (
+          <Alert tone="warning">Este negocio todavía no tiene profesionales activos.</Alert>
+        )}
+
+        <div>
+          <p className="mb-2 text-sm font-medium text-slate-700">
+            Día <span className="text-rose-500">*</span>
+          </p>
+          <div
+            className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-1"
+            role="group"
+            aria-label="Seleccionar día"
+          >
+            {Array.from({ length: DAYS_OFFERED }, (_, index) => {
+              const dateObject = addDays(startOfToday(), index)
+              const value = toDateInputValue(dateObject)
+              return (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => {
+                    setDate(value)
+                    setSlot('')
+                    setCustomTime('')
+                  }}
+                  aria-pressed={date === value}
+                  className={`flex w-16 shrink-0 flex-col items-center rounded-xl border py-2 transition ${
+                    date === value
+                      ? 'border-brand-600 bg-brand-600 text-white shadow-sm'
+                      : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50'
+                  }`}
+                >
+                  <span className="text-[11px] font-medium capitalize opacity-80">
+                    {dateObject.toLocaleDateString('es-ES', { weekday: 'short' })}
+                  </span>
+                  <span className="text-base font-bold leading-tight">{dateObject.getDate()}</span>
+                  <span className="text-[11px] font-medium capitalize opacity-80">
+                    {dateObject.toLocaleDateString('es-ES', { month: 'short' })}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+          {fieldErrors.date && (
+            <p className="mt-1.5 text-xs font-medium text-rose-600">{fieldErrors.date}</p>
+          )}
+        </div>
+
+        <div>
+          <div className="mb-2 flex items-baseline justify-between gap-3">
+            <p className="text-sm font-medium text-slate-700">
+              Hora <span className="text-rose-500">*</span>
+            </p>
+            {selectedService && selectedEmployee && (
+              <p className="truncate text-xs text-slate-500">
+                {selectedService.name} con {selectedEmployee.name}
+              </p>
+            )}
+          </div>
+
+          {!serviceId || !employeeId || !date ? (
+            <p className="rounded-xl border border-dashed border-slate-300 px-4 py-6 text-center text-sm text-slate-500">
+              Elige servicio, profesional y día para ver los huecos libres.
+            </p>
+          ) : slotsLoading ? (
+            <LoadingBlock label="Consultando huecos…" />
+          ) : slotsError ? (
+            <Alert tone="error" title="No hemos podido consultar la disponibilidad">
+              {slotsError}
+            </Alert>
+          ) : (
+            <>
+              {slots.length > 0 ? (
+                <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-5">
+                  {slots.map((item) => {
+                    const active = !customTime && slot === item
+                    return (
+                      <button
+                        key={item}
+                        type="button"
+                        onClick={() => {
+                          setSlot(item)
+                          setCustomTime('')
+                        }}
+                        aria-pressed={active}
+                        className={`rounded-xl border px-3 py-2.5 text-sm font-semibold transition ${
+                          active
+                            ? 'border-brand-600 bg-brand-600 text-white shadow-sm'
+                            : 'border-slate-200 bg-white text-slate-800 hover:border-brand-400 hover:bg-brand-50 hover:text-brand-800'
+                        }`}
+                      >
+                        {slotToShortTime(item)}
+                      </button>
+                    )
+                  })}
+                </div>
+              ) : (
+                <p className="rounded-xl border border-dashed border-slate-300 px-4 py-6 text-center text-sm text-slate-500">
+                  No hay huecos sugeridos ese día, pero puedes escribir otra hora libre.
+                </p>
+              )}
+
+              <div className="mt-3">
+                <Input
+                  label="Otra hora"
+                  type="time"
+                  step="300"
+                  value={customTime}
+                  onChange={(event) => {
+                    setCustomTime(event.target.value)
+                    setSlot('')
+                  }}
+                  hint="Cualquier hora múltiplo de 5 minutos dentro del turno del profesional."
+                />
+              </div>
+            </>
+          )}
+          {fieldErrors.time && (
+            <p className="mt-1.5 text-xs font-medium text-rose-600">{fieldErrors.time}</p>
+          )}
+        </div>
+
+        {date && chosenTime && (
+          <p className="rounded-xl bg-brand-50/70 px-4 py-3 text-sm text-brand-800 ring-1 ring-brand-100">
+            {formatLongDate(date)} a las {slotToShortTime(chosenTime)}
+          </p>
+        )}
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Input
+            label="Nombre del cliente"
+            value={guestName}
+            onChange={(event) => setGuestName(event.target.value)}
+            placeholder="María López"
+            error={fieldErrors.guestName}
+            autoComplete="name"
+            required
+          />
+          <Input
+            label="Teléfono"
+            type="tel"
+            value={guestPhone}
+            onChange={(event) => setGuestPhone(event.target.value)}
+            placeholder="600 123 456"
+            error={fieldErrors.guestPhone}
+            autoComplete="tel"
+            required
+          />
+        </div>
+
+        <Input
+          label="Email (opcional)"
+          type="email"
+          value={guestEmail}
+          onChange={(event) => setGuestEmail(event.target.value)}
+          placeholder="maria@example.com"
+          hint="Si lo indicas, se envía la confirmación de la cita."
+          error={fieldErrors.guestEmail}
+          autoComplete="email"
+        />
+      </form>
+    </Modal>
+  )
+}

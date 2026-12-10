@@ -11,6 +11,7 @@ import Button from '../../components/ui/Button'
 import { Alert, EmptyState, LoadingBlock } from '../../components/ui/Feedback'
 import Pagination from '../../components/ui/Pagination'
 import EmptyBusinessState from './EmptyBusinessState'
+import ManualAppointmentModal from './ManualAppointmentModal'
 import { useOwner } from './OwnerContext'
 
 /**
@@ -39,6 +40,7 @@ export default function OwnerAppointmentsPage() {
   const status = searchParams.get('estado') || ''
 
   const [busyId, setBusyId] = useState(null)
+  const [manualOpen, setManualOpen] = useState(false)
 
   const { data, loading, errorMessage, reload } = useAsync(
     () =>
@@ -91,11 +93,16 @@ export default function OwnerAppointmentsPage() {
 
   return (
     <div>
-      <h2 className="text-lg font-bold tracking-tight text-slate-900">Citas del negocio</h2>
-      <p className="mt-1 text-sm text-slate-500">
-        Confirma las citas que recibes, complétalas al terminar el servicio y cancela las que no
-        puedan mantenerse.
-      </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-bold tracking-tight text-slate-900">Citas del negocio</h2>
+          <p className="mt-1 text-sm text-slate-500">
+            Confirma las citas que recibes, complétalas al terminar el servicio y cancela las que
+            no puedan mantenerse.
+          </p>
+        </div>
+        <Button onClick={() => setManualOpen(true)}>Nueva cita</Button>
+      </div>
 
       <div className="no-scrollbar -mx-4 mt-5 mb-6 overflow-x-auto px-4 sm:mx-0 sm:px-0">
         <div className="flex min-w-max gap-2" role="group" aria-label="Filtrar por estado">
@@ -226,6 +233,16 @@ export default function OwnerAppointmentsPage() {
       <p className="mt-6 text-xs text-slate-500">
         Cuando marcas una cita como completada, el cliente puede dejar su reseña desde "Mis citas".
       </p>
+
+      <ManualAppointmentModal
+        open={manualOpen}
+        onClose={() => setManualOpen(false)}
+        business={business}
+        onCreated={() => {
+          setManualOpen(false)
+          reload()
+        }}
+      />
     </div>
   )
 }

@@ -140,6 +140,11 @@ esté entre ellos. Después valida otra vez el intervalo completo: que quepa en 
 turno y que no solape citas activas ni bloqueos. Además valida que la fecha sea
 futura con el `Clock` de la aplicación.
 
+La cita manual del dueño (`createManual`) comparte exactamente ese bloqueo y esa
+validación del intervalo mediante `lockAndValidateOffer` +
+`validateRequestedInterval`, pero no consulta la lista de huecos: acepta
+cualquier hora libre múltiplo de 5 minutos dentro del turno.
+
 ### 4.4 Zona horaria
 
 Desde G1 la aplicación tiene un bean `Clock` (`config/TimeConfig`) con zona
@@ -256,6 +261,33 @@ el token de gestión llegan en G3b.
 - No hay índices sobre `guest_email`/`guest_phone`: G3a no filtra por ellos. La
   consulta antiabuso de G3b añadirá el índice que necesite junto con la consulta.
 
+### 4.9 Cita manual del dueño (G4)
+
+`POST /api/businesses/{businessId}/appointments/manual` permite al propietario
+crear una cita de invitado sin que el cliente tenga cuenta.
+
+- Solo `BUSINESS_OWNER` y solo sobre un negocio propio: primero se carga el
+  negocio (404) y se comprueba `owner_id` (403). Además, el empleado debe
+  pertenecer a ese mismo negocio (404).
+- El cuerpo exige `employeeId`, `serviceId`, `appointmentDateTime`, `guestName`
+  y `guestPhone`; `guestEmail` es opcional. Nunca se busca ni vincula un usuario
+  por email: la cita queda con `client_id = NULL`.
+- Reutiliza `lockAndValidateOffer` (bloqueo pesimista del empleado, empleado /
+  servicio / negocio activos y servicio del mismo negocio) y
+  `validateRequestedInterval` (cabe en un turno, sin solape con citas activas ni
+  bloqueos). La reserva pública no cambia: sigue exigiendo además que la hora
+  esté en la lista de huecos.
+- Diferencia intencional: el dueño puede elegir cualquier hora libre múltiplo de
+  5 minutos, aunque no coincida con el paso de huecos del negocio.
+- La cita nace `CONFIRMED`. Si hay email se publica la confirmación; si no, no
+  se envía nada y la operación termina igual.
+- Errores: 400 fecha pasada u hora no múltipla de 5; 403 negocio ajeno; 404
+  negocio/empleado/servicio; 409 no cabe en el turno o solapa.
+- En el panel, la página de citas muestra «Nueva cita» con un formulario
+  mobile-first: servicio, profesional, día, cuadrícula de huecos, campo «otra
+  hora» validado por el servidor, nombre, teléfono y email opcional. Tras crear,
+  cierra el modal y recarga la lista.
+
 ## 5. Modelo de datos
 
 Entidades principales:
@@ -331,7 +363,7 @@ presente.
 - Autenticación: login y registro.
 - Cliente: mis citas y reseñas.
 - Propietario (`/panel`): negocio (con «Tu enlace», copia y QR descargable),
-  servicios, equipo y citas.
+  servicios, equipo y citas (incluida la creación manual con «Nueva cita»).
 - Guards por rol en `routes/guards.jsx`.
 
 Las llamadas a la API están centralizadas en `src/api/` y el cliente HTTP en
@@ -406,8 +438,8 @@ sano y Flyway aplica las migraciones al arrancar.
 - El rate limiting es en memoria y de una sola instancia.
 - No hay pagos reales.
 - La reserva sin cuenta ya tiene modelo de datos y respuestas preparadas (G3a),
-  pero el endpoint público, el token de gestión y el antiabuso son G3b. La
-  agenda del dueño, la reprogramación, los recordatorios y el RGPD están
-  planificados en los grupos G3–G10.
+  pero el endpoint público, el token de gestión y el antiabuso son G3b. G4 ya
+  permite al dueño crear citas manuales; la agenda completa del dueño, la
+  reprogramación, los recordatorios y el RGPD están planificados en G5–G10.
 - El frontend actual es funcional y mobile-first, pero el rediseño visual
   (dirección «Mostrador») se abordará en G10.

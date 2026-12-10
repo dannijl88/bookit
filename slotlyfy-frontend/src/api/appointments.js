@@ -26,6 +26,32 @@ export async function createAppointment({ serviceId, employeeId, appointmentDate
   return data
 }
 
+/**
+ * POST /api/businesses/{businessId}/appointments/manual
+ * Sólo el propietario del negocio. Crea una cita de invitado (sin cuenta) ya
+ * confirmada. `appointmentDateTime` debe ser futura y múltiplo de 5 minutos;
+ * el backend valida turno, solapes y bloqueos.
+ */
+export async function createManualAppointment({
+  businessId,
+  employeeId,
+  serviceId,
+  appointmentDateTime,
+  guestName,
+  guestPhone,
+  guestEmail,
+}) {
+  const { data } = await http.post(`/api/businesses/${businessId}/appointments/manual`, {
+    employeeId,
+    serviceId,
+    appointmentDateTime,
+    guestName,
+    guestPhone,
+    guestEmail: guestEmail || null,
+  })
+  return data
+}
+
 /** GET /api/appointments/me -> citas del cliente autenticado. */
 export async function getMyAppointments({ page = 0, size = DEFAULT_PAGE_SIZE }) {
   const { data } = await http.get('/api/appointments/me', {

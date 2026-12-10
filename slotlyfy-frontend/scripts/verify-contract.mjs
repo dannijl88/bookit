@@ -87,6 +87,7 @@ const ROUTES = {
       ? [401, '']
       : [200, page([{ id: 11, appointmentDateTime: '2026-10-15T10:00:00', status: 'COMPLETED', clientName: 'Ana', serviceOfferingId: 3, serviceOfferingName: 'Corte', employeeId: 9, employeeName: 'Lucía' }])],
   'POST /api/appointments': () => (scenario.slotTaken ? [409, 'Slot not available'] : [201, { id: 12, appointmentDateTime: '2026-10-15T09:00:00', status: 'PENDING', clientName: 'Ana', serviceOfferingId: 3, serviceOfferingName: 'Corte', employeeId: 9, employeeName: 'Lucía' }]),
+  'POST /api/businesses/1/appointments/manual': () => (scenario.manualSlotTaken ? [409, 'Slot not available'] : [201, { id: 13, appointmentDateTime: '2026-10-15T10:35:00', status: 'CONFIRMED', clientName: 'María López', clientPhone: '600123456', clientEmail: 'maria@example.com', serviceOfferingId: 3, serviceOfferingName: 'Corte', employeeId: 9, employeeName: 'Lucía' }]),
   'PATCH /api/appointments/11/cancel': () => [200, { id: 11, status: 'CANCELLED' }],
   'PATCH /api/appointments/11/status': () => [200, { id: 11, status: 'CONFIRMED' }],
   'POST /api/reviews': () => (scenario.reviewExists ? [409, 'Review already exists in appointment with id: 11'] : [201, { id: 6, rating: 5, comment: 'Top', appointmentId: 11, serviceName: 'Corte', employeeName: 'Lucía', clientName: 'Ana' }]),
@@ -302,6 +303,63 @@ await check('createAppointment propaga 409 "Slot not available" en español', as
     },
   )
   scenario.slotTaken = false
+})
+
+await check('createManualAppointment manda datos de invitado y email opcional', async () => {
+  const created = await appointmentApi.createManualAppointment({
+    businessId: 1,
+    employeeId: 9,
+    serviceId: 3,
+    appointmentDateTime: '2026-10-15T10:35:00',
+    guestName: 'María López',
+    guestPhone: '600 123 456',
+    guestEmail: 'maria@example.com',
+  })
+  assert.equal(last().method, 'POST')
+  assert.equal(last().path, '/api/businesses/1/appointments/manual')
+  assert.deepEqual(last().body, {
+    employeeId: 9,
+    serviceId: 3,
+    appointmentDateTime: '2026-10-15T10:35:00',
+    guestName: 'María López',
+    guestPhone: '600 123 456',
+    guestEmail: 'maria@example.com',
+  })
+  assert.equal(created.status, 'CONFIRMED')
+  assert.equal(created.clientPhone, '600123456')
+})
+
+await check('createManualAppointment manda guestEmail null si no hay email', async () => {
+  await appointmentApi.createManualAppointment({
+    businessId: 1,
+    employeeId: 9,
+    serviceId: 3,
+    appointmentDateTime: '2026-10-15T10:35:00',
+    guestName: 'María López',
+    guestPhone: '600123456',
+    guestEmail: '',
+  })
+  assert.equal(last().body.guestEmail, null)
+})
+
+await check('createManualAppointment propaga el 409 de solape', async () => {
+  scenario.manualSlotTaken = true
+  await assert.rejects(
+    () =>
+      appointmentApi.createManualAppointment({
+        businessId: 1,
+        employeeId: 9,
+        serviceId: 3,
+        appointmentDateTime: '2026-10-15T10:35:00',
+        guestName: 'María López',
+        guestPhone: '600123456',
+      }),
+    (error) => {
+      assert.equal(error.response.status, 409)
+      return true
+    },
+  )
+  scenario.manualSlotTaken = false
 })
 
 await check('getMyAppointments pagina y cancel no manda cuerpo', async () => {

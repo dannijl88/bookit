@@ -52,7 +52,7 @@ Aplicación desplegada y funcionando:
 
 Slotlyfy conecta dos tipos de usuario:
 
-- **Dueños de negocio (`BUSINESS_OWNER`)**: crean su negocio, dan de alta empleados con su horario semanal, publican los servicios que ofrecen (con duración y precio), gestionan las citas que les llegan y pueden consultar las reseñas que reciben.
+- **Dueños de negocio (`BUSINESS_OWNER`)**: crean su negocio, dan de alta empleados con su horario semanal, publican los servicios que ofrecen (con duración y precio), gestionan las citas que les llegan (incluida la creación manual de una cita para un cliente sin cuenta) y pueden consultar las reseñas que reciben.
 - **Clientes (`CLIENT`)**: buscan negocios por categoría, consultan los servicios y la disponibilidad real de cada empleado para una fecha concreta, reservan, cancelan sus propias citas y dejan una reseña una vez completado el servicio.
 
 El corazón del proyecto es el **cálculo de disponibilidad**: a partir del horario semanal de un empleado, la duración del servicio elegido y las citas ya existentes ese día, el sistema genera en tiempo real los huecos libres reales — no son horas fijas predefinidas, se calculan dinámicamente.
@@ -91,6 +91,8 @@ Algunas partes del proyecto en las que creo que vale la pena fijarse:
 - **Enlace público estable y QR**: cada negocio tiene `business.slug` (único, máximo 80 caracteres) generado desde el nombre con las reglas de la V6: minúsculas, sin tildes ni ñ, solo letras/números y guiones, con sufijos `-2`, `-3`… si hay colisión. Renombrar el negocio **no** cambia el enlace; el dueño puede editarlo explícitamente desde el panel. `GET /api/public/businesses/{slug}` devuelve la ficha activa (404 si está desactivado) y el frontend ofrece `/negocio/:slug`, copia del enlace y descarga de un QR generado en el navegador con `qrcode` (sin servicios externos). Se conserva `/businesses/:id` para enlaces antiguos.
 
 - **Citas de invitado (base de G3a)**: una cita puede pertenecer a un cliente registrado **o** ser de invitado (`guest_name`, `guest_phone`, `guest_email` y `privacy_consent_at`, todos nullable). Un check de base de datos exige cliente o, al menos, nombre y teléfono de invitado. La API expone un único `clientName` (del cliente o del invitado); el teléfono y el email de contacto solo aparecen en el listado del propietario y nunca en las respuestas que ve un cliente. Los teléfonos de invitado se guardan normalizados (sin espacios, guiones ni `+34`) con `PhoneNormalizer`, reutilizable por el antiabuso de G3b. Los emails de cita se omiten sin error si el invitado no dejó dirección. El flujo público de reserva y el token de gestión llegan en G3b.
+
+- **Cita manual del dueño (G4)**: `POST /api/businesses/{businessId}/appointments/manual` crea una cita de invitado ya `CONFIRMED` para un empleado y servicio del negocio, con ownership comprobado. Reutiliza la misma lógica que la reserva pública (bloqueo pesimista del empleado, comprobaciones de activo, servicio del mismo negocio y validación del intervalo real: turno, citas activas y bloqueos), pero el dueño puede elegir cualquier hora libre múltiplo de 5 minutos, no solo las del paso de huecos. Si se indica email se envía la confirmación; si no, la cita se crea igual. El panel del dueño ofrece «Nueva cita» con cuadrícula de huecos, campo de hora alternativa, datos de contacto y refresco de la lista al crear.
 
 ## Modelo de datos
 
@@ -282,6 +284,7 @@ El esquema lo versiona **Flyway**; Hibernate corre en `ddl-auto=validate` y solo
 | GET | `/api/appointments/me` | Mis citas (paginado) | `CLIENT` |
 | PATCH | `/api/appointments/{id}/cancel` | Cancelar mi cita | `CLIENT` |
 | GET | `/api/businesses/{id}/appointments` | Citas del negocio, con teléfono y email de contacto | `BUSINESS_OWNER` |
+| POST | `/api/businesses/{id}/appointments/manual` | Crear cita manual de invitado (`CONFIRMED`) | `BUSINESS_OWNER` |
 | PATCH | `/api/appointments/{id}/status` | Cambiar estado de una cita | `BUSINESS_OWNER` |
 | POST | `/api/reviews?appointmentId=` | Dejar reseña (solo citas `COMPLETED`) | `CLIENT` |
 | POST | `/api/time-off?employeeId=` | Bloquear horas o días de un empleado | `BUSINESS_OWNER` |
@@ -323,6 +326,7 @@ Los endpoints están agrupados por recurso, con su descripción, parámetros y r
 - [x] Paso de agenda configurable por negocio (15/30 min) y duración mínima de servicio de 5 minutos
 - [x] Enlace público estable por slug, QR descargable generado en el frontend y edición explícita del enlace
 - [x] Base de citas de invitado: campos de invitado y consentimiento, check cliente-o-invitado, normalización de teléfono y datos de contacto solo para el dueño
+- [x] Cita manual del dueño: alta de invitado confirmada, reutilizando bloqueo y validación del intervalo, con formulario en el panel
 - [ ] Reserva pública sin cuenta (G3b): endpoint público, token de gestión y antiabuso
 
 Fuera de alcance por ahora: integración de pagos reales — pendiente de decidir si el proyecto evoluciona hacia un lanzamiento real.

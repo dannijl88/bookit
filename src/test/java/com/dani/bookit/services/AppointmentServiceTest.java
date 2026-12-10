@@ -2,6 +2,7 @@ package com.dani.bookit.services;
 
 import com.dani.bookit.dto.AppointmentRequestDto;
 import com.dani.bookit.dto.AppointmentResponseDto;
+import com.dani.bookit.dto.ManualAppointmentRequestDto;
 import com.dani.bookit.dto.UpdateStatusDto;
 import com.dani.bookit.entities.*;
 import com.dani.bookit.events.EmailNotificationEvent;
@@ -161,6 +162,17 @@ public class AppointmentServiceTest {
         assertThatThrownBy(() -> appointmentService.create(dto, 10L))
                 .isInstanceOf(ScheduleOverlapException.class)
                 .hasMessage("Slot not available");
+
+        // La lista de huecos sí se consultó (y contenía las 10:30): el rechazo
+        // viene de la validación del intervalo real, no de un hueco ausente.
+        verify(availabilityService).getAvailableSlots(2L, 3L, SLOT.toLocalDate());
+        // Y esa validación ocurre después del bloqueo pesimista del empleado.
+        // (El solape se detecta antes de consultar los bloqueos, por eso aquí
+        // solo comprobamos el orden hasta la lectura de citas).
+        InOrder inOrder = inOrder(employeeRepository, employeeScheduleRepository, repository);
+        inOrder.verify(employeeRepository).findByIdForUpdate(2L);
+        inOrder.verify(employeeScheduleRepository).findByEmployeeAndDayOfWeek(employee, SLOT.getDayOfWeek());
+        inOrder.verify(repository).findByEmployeeAndAppointmentDatetimeBetween(any(), any(), any());
 
         verify(repository, never()).save(any());
     }
@@ -459,6 +471,167 @@ public class AppointmentServiceTest {
         assertThat(dto.getClientName()).isEqualTo("Client");
         assertThat(dto.getClientPhone()).isNull();
         assertThat(dto.getClientEmail()).isNull();
+    }
+
+    @Test
+    void createManual_savesConfirmedGuestAppointment_andSendsConfirmation(){
+
+        Business business = business(1L);
+        business.setSlotStepMinutes(30);
+        Employee employee = employee(2L, "Ana", business);
+        ServiceOffering serviceOffering = serviceOffering(3L, "Corte", business);
+        LocalDateTime start = SLOT.toLocalDate().atTime(10, 35);
+        ManualAppointmentRequestDto dto = manualDto(start, "guest@mail.com");
+
+        when(businessRepository.findById(1L)).thenReturn(Optional.of(business));
+        when(serviceOfferingRepository.findById(3L)).thenReturn(Optional.of(serviceOffering));
+        when(employeeRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(employee));
+        when(employeeScheduleRepository.findByEmployeeAndDayOfWeek(employee, start.getDayOfWeek()))
+                .thenReturn(List.of(schedule(employee, 9, 12)));
+        when(repository.findByEmployeeAndAppointmentDatetimeBetween(any(), any(), any())).thenReturn(List.of());
+        when(timeOffRepository.findByEmployeeAndStartDatetimeLessThanAndEndDatetimeGreaterThan(any(), any(), any()))
+                .thenReturn(List.of());
+
+        AppointmentResponseDto result = appointmentService.createManual(1L, dto, 1L);
+
+        assertThat(result.getStatus()).isEqualTo(Status.CONFIRMED);
+        assertThat(result.getClientName()).isEqualTo("Invitada");
+        assertThat(result.getClientPhone()).isEqualTo("600222333");
+        assertThat(result.getClientEmail()).isEqualTo("guest@mail.com");
+
+        ArgumentCaptor<Appointment> captor = ArgumentCaptor.forClass(Appointment.class);
+        verify(repository).save(captor.capture());
+        Appointment saved = captor.getValue();
+        assertThat(saved.getClient()).isNull();
+        assertThat(saved.getStatus()).isEqualTo(Status.CONFIRMED);
+        assertThat(saved.getGuestName()).isEqualTo("Invitada");
+        assertThat(saved.getGuestPhone()).isEqualTo("600222333");
+        assertThat(saved.getGuestEmail()).isEqualTo("guest@mail.com");
+        assertThat(saved.getAppointmentDatetime()).isEqualTo(start);
+
+        EmailNotificationEvent event = capturedEmail();
+        assertThat(event.to()).isEqualTo("guest@mail.com");
+        assertThat(event.subject()).isEqualTo("Cita confirmada");
+
+        // 10:35 no es múltiplo del paso 30: la cita manual no está limitada a
+        // la lista de huecos sugeridos y no la consulta.
+        verify(availabilityService, never()).getAvailableSlots(any(), any(), any());
+    }
+
+    @Test
+    void createManual_doesNotPublishEmail_whenGuestHasNoEmail(){
+
+        Business business = business(1L);
+        Employee employee = employee(2L, "Ana", business);
+        ServiceOffering serviceOffering = serviceOffering(3L, "Corte", business);
+        LocalDateTime start = SLOT.toLocalDate().atTime(10, 35);
+        ManualAppointmentRequestDto dto = manualDto(start, null);
+
+        when(businessRepository.findById(1L)).thenReturn(Optional.of(business));
+        when(serviceOfferingRepository.findById(3L)).thenReturn(Optional.of(serviceOffering));
+        when(employeeRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(employee));
+        when(employeeScheduleRepository.findByEmployeeAndDayOfWeek(employee, start.getDayOfWeek()))
+                .thenReturn(List.of(schedule(employee, 9, 12)));
+        when(repository.findByEmployeeAndAppointmentDatetimeBetween(any(), any(), any())).thenReturn(List.of());
+        when(timeOffRepository.findByEmployeeAndStartDatetimeLessThanAndEndDatetimeGreaterThan(any(), any(), any()))
+                .thenReturn(List.of());
+
+        AppointmentResponseDto result = appointmentService.createManual(1L, dto, 1L);
+
+        assertThat(result.getStatus()).isEqualTo(Status.CONFIRMED);
+        assertThat(result.getClientEmail()).isNull();
+        verify(eventPublisher, never()).publishEvent(any());
+    }
+
+    @Test
+    void createManual_rejectsTimeThatIsNotMultipleOfFiveMinutes(){
+
+        Business business = business(1L);
+        LocalDateTime start = SLOT.toLocalDate().atTime(10, 32);
+        when(businessRepository.findById(1L)).thenReturn(Optional.of(business));
+
+        assertThatThrownBy(() -> appointmentService.createManual(1L, manualDto(start, null), 1L))
+                .isInstanceOf(InvalidAppointmentDateTimeException.class)
+                .hasMessage("Appointment time must be a multiple of 5 minutes");
+
+        verify(employeeRepository, never()).findByIdForUpdate(any());
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void createManual_rejectsPastDate(){
+
+        Business business = business(1L);
+        LocalDateTime start = NOW.minusHours(1);
+        when(businessRepository.findById(1L)).thenReturn(Optional.of(business));
+
+        assertThatThrownBy(() -> appointmentService.createManual(1L, manualDto(start, null), 1L))
+                .isInstanceOf(InvalidAppointmentDateTimeException.class)
+                .hasMessage("Appointment date must be in the future");
+
+        verify(employeeRepository, never()).findByIdForUpdate(any());
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void createManual_throwsAccessDenied_whenBusinessBelongsToAnotherOwner(){
+
+        Business business = business(1L);
+        when(businessRepository.findById(1L)).thenReturn(Optional.of(business));
+
+        assertThatThrownBy(() -> appointmentService.createManual(1L, manualDto(SLOT, null), 99L))
+                .isInstanceOf(AccessDeniedCustomException.class)
+                .hasMessage("You don't have permission");
+
+        verify(employeeRepository, never()).findByIdForUpdate(any());
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void createManual_rejectsPartialOverlapWithActiveAppointment(){
+
+        Business business = business(1L);
+        Employee employee = employee(2L, "Ana", business);
+        ServiceOffering serviceOffering = serviceOffering(3L, "Corte", business);
+        LocalDateTime first = SLOT.toLocalDate().atTime(10, 0);
+        LocalDateTime second = SLOT.toLocalDate().atTime(10, 30);
+        Appointment existing = appointment(50L, Status.CONFIRMED, first, serviceOffering, employee);
+
+        when(businessRepository.findById(1L)).thenReturn(Optional.of(business));
+        when(serviceOfferingRepository.findById(3L)).thenReturn(Optional.of(serviceOffering));
+        when(employeeRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(employee));
+        when(employeeScheduleRepository.findByEmployeeAndDayOfWeek(employee, second.getDayOfWeek()))
+                .thenReturn(List.of(schedule(employee, 9, 12)));
+        when(repository.findByEmployeeAndAppointmentDatetimeBetween(any(), any(), any()))
+                .thenReturn(List.of(existing));
+
+        assertThatThrownBy(() -> appointmentService.createManual(1L, manualDto(second, null), 1L))
+                .isInstanceOf(ScheduleOverlapException.class)
+                .hasMessage("Slot not available");
+
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void createManual_rejectsEmployeeFromAnotherBusiness(){
+
+        Business pathBusiness = business(1L);
+        Business otherBusiness = business(2L);
+        Employee employee = employee(2L, "Ana", otherBusiness);
+        ServiceOffering serviceOffering = serviceOffering(3L, "Corte", otherBusiness);
+
+        when(businessRepository.findById(1L)).thenReturn(Optional.of(pathBusiness));
+        when(serviceOfferingRepository.findById(3L)).thenReturn(Optional.of(serviceOffering));
+        when(employeeRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(employee));
+
+        assertThatThrownBy(() -> appointmentService.createManual(1L, manualDto(SLOT, null), 1L))
+                .isInstanceOf(ResourceNotFoundException.class);
+
+        verify(repository, never()).save(any());
+    }
+
+    private ManualAppointmentRequestDto manualDto(LocalDateTime start, String email){
+        return new ManualAppointmentRequestDto(2L, 3L, start, "Invitada", "+34 600-222-333", email);
     }
 
     private EmailNotificationEvent capturedEmail(){

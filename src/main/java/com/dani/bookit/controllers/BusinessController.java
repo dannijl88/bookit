@@ -100,6 +100,26 @@ public class BusinessController {
         return ResponseEntity.ok().body(dto);
     }
 
+    @PostMapping("/{businessId}/appointments/manual")
+    @PreAuthorize("hasRole('BUSINESS_OWNER')")
+    @Operation(summary = "Crear cita manual",
+            description = "El propietario crea una cita de invitado (sin cuenta) para un empleado y servicio de su negocio. "
+                    + "Admite cualquier hora libre múltiplo de 5 minutos dentro de un turno. Nace confirmada y, si hay email, "
+                    + "se envía la confirmación.")
+    @ApiResponse(responseCode = "201", description = "Cita creada y confirmada")
+    @ApiResponse(responseCode = "400", description = "Fecha pasada o hora no múltipla de 5 minutos")
+    @ApiResponse(responseCode = "403", description = "El negocio no pertenece al propietario")
+    @ApiResponse(responseCode = "404", description = "Negocio, empleado o servicio no encontrado")
+    @ApiResponse(responseCode = "409", description = "La hora no cabe en un turno o se solapa con una cita o bloqueo")
+    public ResponseEntity<AppointmentResponseDto> createManualAppointment(
+            @PathVariable Long businessId,
+            @Valid @RequestBody ManualAppointmentRequestDto dto,
+            @AuthenticationPrincipal CustomUserDetails userDetails){
+        AppointmentResponseDto created = appointmentService.createManual(
+                businessId, dto, userDetails.getUser().getId());
+        return ResponseEntity.status(HttpStatus.CREATED).body(created);
+    }
+
     @GetMapping("/{businessId}/reviews")
     @Operation(summary = "Reseñas del negocio", description = "Obtiene las reseñas de un negocio")
     @ApiResponse(responseCode = "200", description = "Reseñas obtenidas correctamente")
