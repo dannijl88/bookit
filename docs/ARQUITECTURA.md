@@ -318,6 +318,32 @@ devuelve la agenda del propietario en un rango de días.
   confirmada con el `Modal` del proyecto. «Nueva cita» reutiliza el formulario
   de G4 precargando día y empleado.
 
+### 4.11 Bloqueos con aviso de conflictos (G6b)
+
+El alta de bloqueos usa `POST /api/time-off?employeeId=` (solo dueño del
+empleado) y responde `201` con `{ timeOff, conflicts }`.
+
+- **Por qué conflictos en la misma respuesta**: evita un endpoint de
+  previsualización y la carrera entre “previsualizo” y “creo”. El dueño ve
+  exactamente el bloqueo que ha quedado guardado y las citas que caen dentro.
+  El coste es que cambia la forma de la respuesta del `POST` (antes devolvía solo
+  el bloqueo); tests, Swagger y frontend se actualizaron en consecuencia.
+- `conflicts` son citas activas (`status <> 'CANCELLED'`) del empleado cuyo
+  intervalo `[appointment_datetime, appointment_datetime + duration)` solapa el
+  rango del bloqueo. La duración vive en `services`, así que el solape se
+  resuelve en PostgreSQL con aritmética de intervalos y el índice V4
+  (`employee_id, appointment_datetime`). No se escribe ninguna cita.
+- **Nunca se cancela automáticamente**. El panel muestra un `Modal` con cada
+  cita afectada; el dueño puede cancelarla una a una con la confirmación del
+  proyecto y la cancelación existente del dueño (email si hay dirección) o
+  pulsar «Dejarlas todas».
+- La pantalla **Bloqueos** permite elegir profesional, crear un bloqueo de día
+  completo, rango de días u horas sueltas (con motivo opcional), listar los
+  bloqueos del profesional y eliminarlos con confirmación. Para tramos que
+  cruzan medianoche se crean dos bloqueos.
+- **Sin migración**: se reutilizan la tabla `time_off` y el índice
+  `idx_time_off_employee_range` de V2.
+
 ## 5. Modelo de datos
 
 Entidades principales:
@@ -393,8 +419,8 @@ presente.
 - Autenticación: login y registro.
 - Cliente: mis citas y reseñas.
 - Propietario (`/panel`): negocio (con «Tu enlace», copia y QR descargable),
-  servicios, equipo, agenda diaria/semanal y citas (incluida la creación manual
-  con «Nueva cita»).
+  servicios, equipo, agenda diaria/semanal, bloqueos por profesional y citas
+  (incluida la creación manual con «Nueva cita»).
 - Guards por rol en `routes/guards.jsx`.
 
 Las llamadas a la API están centralizadas en `src/api/` y el cliente HTTP en
@@ -470,8 +496,9 @@ sano y Flyway aplica las migraciones al arrancar.
 - No hay pagos reales.
 - La reserva sin cuenta ya tiene modelo de datos y respuestas preparadas (G3a),
   pero el endpoint público, el token de gestión y el antiabuso son G3b. G4 ya
-  permite al dueño crear citas manuales y G6a ofrece la agenda con sus bloqueos;
-  la gestión de bloqueos con aviso de conflictos (G6b), la reprogramación, los
-  recordatorios y el RGPD están planificados en G6b–G10.
+  permite al dueño crear citas manuales, G6a ofrece la agenda con sus bloqueos y
+  G6b gestiona los bloqueos avisando de las citas afectadas sin cancelarlas
+  automáticamente; la reprogramación, los recordatorios y el RGPD están
+  planificados en G7–G10.
 - El frontend actual es funcional y mobile-first, pero el rediseño visual
   (dirección «Mostrador») se abordará en G10.

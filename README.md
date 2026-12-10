@@ -52,7 +52,7 @@ Aplicación desplegada y funcionando:
 
 Slotlyfy conecta dos tipos de usuario:
 
-- **Dueños de negocio (`BUSINESS_OWNER`)**: crean su negocio, dan de alta empleados con su horario semanal, publican los servicios que ofrecen (con duración y precio), gestionan las citas que les llegan (incluida la creación manual de una cita para un cliente sin cuenta), consultan su agenda diaria o semanal con citas y bloqueos, y pueden consultar las reseñas que reciben.
+- **Dueños de negocio (`BUSINESS_OWNER`)**: crean su negocio, dan de alta empleados con su horario semanal, publican los servicios que ofrecen (con duración y precio), gestionan las citas que les llegan (incluida la creación manual de una cita para un cliente sin cuenta), consultan su agenda diaria o semanal con citas y bloqueos, gestionan los bloqueos de cada profesional con aviso de las citas afectadas, y pueden consultar las reseñas que reciben.
 - **Clientes (`CLIENT`)**: buscan negocios por categoría, consultan los servicios y la disponibilidad real de cada empleado para una fecha concreta, reservan, cancelan sus propias citas y dejan una reseña una vez completado el servicio.
 
 El corazón del proyecto es el **cálculo de disponibilidad**: a partir del horario semanal de un empleado, la duración del servicio elegido y las citas ya existentes ese día, el sistema genera en tiempo real los huecos libres reales — no son horas fijas predefinidas, se calculan dinámicamente.
@@ -95,6 +95,8 @@ Algunas partes del proyecto en las que creo que vale la pena fijarse:
 - **Cita manual del dueño (G4)**: `POST /api/businesses/{businessId}/appointments/manual` crea una cita de invitado ya `CONFIRMED` para un empleado y servicio del negocio, con ownership comprobado. Reutiliza la misma lógica que la reserva pública (bloqueo pesimista del empleado, comprobaciones de activo, servicio del mismo negocio y validación del intervalo real: turno, citas activas y bloqueos), pero el dueño puede elegir cualquier hora libre múltiplo de 5 minutos, no solo las del paso de huecos. Si se indica email se envía la confirmación; si no, la cita se crea igual. El panel del dueño ofrece «Nueva cita» con cuadrícula de huecos, campo de hora alternativa, datos de contacto y refresco de la lista al crear.
 
 - **Agenda del dueño (G6a)**: `GET /api/businesses/{businessId}/agenda?from=&to=&employeeId=&includeCancelled=` devuelve las citas del negocio (excluye `CANCELLED` salvo `includeCancelled=true`) y los bloqueos (`TimeOff`) de sus empleados dentro del rango, ordenados por hora de inicio. El rango máximo es de 14 días naturales y se valida con el `Clock`/zona configurada; las fechas omitidas usan “hoy”. El panel añade una pestaña **Agenda** con vista de día (hoy por defecto) y semana, navegación anterior/siguiente/Hoy, chips por empleado, acciones rápidas sobre cada cita (confirmar, completar, cancelar con confirmación) y reutilización del alta manual precargando día y profesional.
+
+- **Bloqueos con aviso de conflictos (G6b)**: `POST /api/time-off?employeeId=` crea un bloqueo de disponibilidad (día completo, rango de días u horas sueltas, con motivo opcional) y devuelve `{ timeOff, conflicts }`, donde `conflicts` son las citas activas que ya caen dentro del rango. **No se cancela ninguna cita automáticamente**: el dueño ve la lista en un modal y decide cita por cita, reutilizando la cancelación del dueño (que envía email si hay dirección) o dejándolas. Los solapes se calculan en PostgreSQL con la duración del servicio; las citas `CANCELLED` no cuentan. El panel añade la pestaña **Bloqueos** para ver, crear y eliminar bloqueos por profesional.
 
 ## Modelo de datos
 
@@ -257,7 +259,7 @@ El esquema lo versiona **Flyway**; Hibernate corre en `ddl-auto=validate` y solo
 - Las migraciones viven en `src/main/resources/db/migration` con el nombre `V<n>__descripcion.sql`.
 - `V1__baseline.sql` reproduce el esquema inicial (generado a partir del DDL real de Hibernate).
 - `V2__time_off.sql` añade la tabla de bloqueos y su índice; `V3__normalize_business_category_accents.sql` normaliza las categorías guardadas sin tilde.
-- `V4__index_appointments_employee_datetime.sql` añade el índice `appointments(employee_id, appointment_datetime)` que usan la disponibilidad y la agenda (filtro por empleado y rango de fechas). Los bloqueos usan `idx_time_off_employee_range (employee_id, start_datetime, end_datetime)` de V2. G6a no necesita migración nueva.
+- `V4__index_appointments_employee_datetime.sql` añade el índice `appointments(employee_id, appointment_datetime)` que usan la disponibilidad y la agenda (filtro por empleado y rango de fechas). Los bloqueos usan `idx_time_off_employee_range (employee_id, start_datetime, end_datetime)` de V2. Ni G6a ni G6b necesitan migración nueva.
 - `V5__business_slot_step_and_service_min_duration.sql` añade `business.slot_step_minutes` (nullable, 5–120) y baja la duración mínima de `services` de 30 a 5 minutos. El check inline de V1 no tiene nombre fijo, así que la migración lo localiza por su definición y lo elimina dinámicamente.
 - `V6__business_public_slug.sql` añade `business.slug` (nullable), rellena las filas existentes con SQL puro (`translate` + `regexp_replace`, sin extensiones), resuelve colisiones con `-2`, `-3`… y termina con `NOT NULL` + `UNIQUE`. El backfill usa las mismas reglas que la generación en Java.
 - `V7__guest_appointments.sql` añade a `appointments` las columnas nullable `guest_name`, `guest_phone`, `guest_email` y `privacy_consent_at`, y el check `ck_appointments_client_or_guest` (cliente **o** nombre + teléfono de invitado). `client_id` ya era nullable en V1, así que no hay que quitar ningún `NOT NULL`. Antes del check, un bloque `DO` aborta con un mensaje claro si hubiera citas antiguas sin cliente. No se añaden índices sobre `guest_email`/`guest_phone` porque en G3a ninguna consulta filtra por ellos; G3b los añadirá junto con su consulta real.
@@ -290,7 +292,7 @@ El esquema lo versiona **Flyway**; Hibernate corre en `ddl-auto=validate` y solo
 | POST | `/api/businesses/{id}/appointments/manual` | Crear cita manual de invitado (`CONFIRMED`) | `BUSINESS_OWNER` |
 | PATCH | `/api/appointments/{id}/status` | Cambiar estado de una cita | `BUSINESS_OWNER` |
 | POST | `/api/reviews?appointmentId=` | Dejar reseña (solo citas `COMPLETED`) | `CLIENT` |
-| POST | `/api/time-off?employeeId=` | Bloquear horas o días de un empleado | `BUSINESS_OWNER` |
+| POST | `/api/time-off?employeeId=` | Crear bloqueo y devolver `{ timeOff, conflicts }` (sin cancelar citas) | `BUSINESS_OWNER` |
 | GET | `/api/time-off/employee/{employeeId}` | Bloqueos de un empleado | `BUSINESS_OWNER` |
 | DELETE | `/api/time-off/{id}` | Eliminar un bloqueo | `BUSINESS_OWNER` |
 
@@ -331,6 +333,7 @@ Los endpoints están agrupados por recurso, con su descripción, parámetros y r
 - [x] Base de citas de invitado: campos de invitado y consentimiento, check cliente-o-invitado, normalización de teléfono y datos de contacto solo para el dueño
 - [x] Cita manual del dueño: alta de invitado confirmada, reutilizando bloqueo y validación del intervalo, con formulario en el panel
 - [x] Agenda del dueño: vista diaria/semanal con citas y bloqueos, filtro por empleado y acciones rápidas
+- [x] Bloqueos con aviso de conflictos: alta por día/rango/horas, lista de citas afectadas y cancelación manual cita por cita
 - [ ] Reserva pública sin cuenta (G3b): endpoint público, token de gestión y antiabuso
 
 Fuera de alcance por ahora: integración de pagos reales — pendiente de decidir si el proyecto evoluciona hacia un lanzamiento real.

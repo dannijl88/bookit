@@ -1,5 +1,6 @@
 package com.dani.bookit.controllers;
 
+import com.dani.bookit.dto.TimeOffCreationResponseDto;
 import com.dani.bookit.dto.TimeOffRequestDto;
 import com.dani.bookit.dto.TimeOffResponseDto;
 import com.dani.bookit.security.CustomUserDetails;
@@ -27,13 +28,15 @@ public class TimeOffController {
 
     @PostMapping
     @PreAuthorize("hasRole('BUSINESS_OWNER')")
-    @Operation(summary = "Bloquear horas o días de un empleado", description = "Crea un bloqueo de disponibilidad para un empleado")
-    @ApiResponse(responseCode = "201", description = "Bloqueo creado correctamente")
+    @Operation(summary = "Bloquear horas o días de un empleado",
+            description = "Crea un bloqueo de disponibilidad y devuelve las citas activas que ya caen dentro del rango. "
+                    + "No cancela ninguna cita: el propietario decide cita por cita.")
+    @ApiResponse(responseCode = "201", description = "Bloqueo creado correctamente, con la lista de conflictos")
     @ApiResponse(responseCode = "400", description = "Datos inválidos")
     @ApiResponse(responseCode = "403", description = "Acceso denegado")
     @ApiResponse(responseCode = "404", description = "Empleado no encontrado")
-    public ResponseEntity<TimeOffResponseDto> create(@Valid @RequestBody TimeOffRequestDto dto, @RequestParam Long employeeId, @AuthenticationPrincipal CustomUserDetails userDetails){
-        TimeOffResponseDto created = service.create(dto, employeeId, userDetails.getUser().getId());
+    public ResponseEntity<TimeOffCreationResponseDto> create(@Valid @RequestBody TimeOffRequestDto dto, @RequestParam Long employeeId, @AuthenticationPrincipal CustomUserDetails userDetails){
+        TimeOffCreationResponseDto created = service.create(dto, employeeId, userDetails.getUser().getId());
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 

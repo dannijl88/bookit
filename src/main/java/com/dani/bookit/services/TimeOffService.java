@@ -1,12 +1,15 @@
 package com.dani.bookit.services;
 
+import com.dani.bookit.dto.TimeOffCreationResponseDto;
 import com.dani.bookit.dto.TimeOffRequestDto;
 import com.dani.bookit.dto.TimeOffResponseDto;
 import com.dani.bookit.entities.Employee;
 import com.dani.bookit.entities.TimeOff;
 import com.dani.bookit.exceptions.AccessDeniedCustomException;
 import com.dani.bookit.exceptions.ResourceNotFoundException;
+import com.dani.bookit.mappers.AppointmentMapper;
 import com.dani.bookit.mappers.TimeOffMapper;
+import com.dani.bookit.repositories.AppointmentRepository;
 import com.dani.bookit.repositories.EmployeeRepository;
 import com.dani.bookit.repositories.TimeOffRepository;
 import lombok.RequiredArgsConstructor;
@@ -21,9 +24,14 @@ public class TimeOffService {
 
     private final TimeOffRepository timeOffRepository;
     private final EmployeeRepository employeeRepository;
+    private final AppointmentRepository appointmentRepository;
 
+    /**
+     * Crea el bloqueo y devuelve las citas activas que ya caen dentro del rango.
+     * No modifica ninguna cita: el propietario decide despues si las cancela.
+     */
     @Transactional
-    public TimeOffResponseDto create(TimeOffRequestDto dto, Long employeeId, Long userId){
+    public TimeOffCreationResponseDto create(TimeOffRequestDto dto, Long employeeId, Long userId){
 
         Employee employee = employeeRepository.findById(employeeId).orElseThrow(() ->
                 new ResourceNotFoundException("Employee not found with id: " + employeeId));
@@ -35,7 +43,13 @@ public class TimeOffService {
         TimeOff timeOff = TimeOffMapper.toEntity(dto, employee);
         timeOffRepository.save(timeOff);
 
-        return TimeOffMapper.toResponseDto(timeOff);
+        return new TimeOffCreationResponseDto(
+                TimeOffMapper.toResponseDto(timeOff),
+                appointmentRepository.findActiveOverlappingRange(
+                                employee.getId(), dto.getStartDatetime(), dto.getEndDatetime())
+                        .stream()
+                        .map(AppointmentMapper::toOwnerDto)
+                        .toList());
     }
 
     @Transactional(readOnly = true)

@@ -112,6 +112,12 @@ const ROUTES = {
   'DELETE /api/schedules/3': () => [204, ''],
   'POST /api/services': () => [201, { id: 4, name: 'Color', description: 'Color completo', price: 69, duration: 120, businessId: 1, businessName: 'Studio Bella', active: true }],
   'PATCH /api/services/4/deactivate': () => [200, { id: 4, active: false }],
+  'GET /api/time-off/employee/9': () => [200, [{ id: 31, startDatetime: '2026-10-15T13:00:00', endDatetime: '2026-10-15T14:00:00', reason: 'Descanso', employeeId: 9, employeeName: 'Lucía' }]],
+  'POST /api/time-off': () => [201, {
+    timeOff: { id: 32, startDatetime: '2026-10-16T00:00:00', endDatetime: '2026-10-17T00:00:00', reason: 'Vacaciones', employeeId: 9, employeeName: 'Lucía' },
+    conflicts: [{ id: 21, appointmentDateTime: '2026-10-16T10:00:00', status: 'CONFIRMED', clientName: 'María López', clientPhone: '600123456', serviceOfferingId: 3, serviceOfferingName: 'Corte', serviceOfferingDuration: 60, employeeId: 9, employeeName: 'Lucía' }],
+  }],
+  'DELETE /api/time-off/32': () => [204, ''],
 }
 
 const server = http.createServer(async (req, res) => {
@@ -318,6 +324,46 @@ await check('getBusinessAgenda manda includeCancelled=true cuando se pide', asyn
     includeCancelled: true,
   })
   assert.equal(last().query.includeCancelled, 'true')
+})
+
+await check('getEmployeeTimeOffs pide los bloqueos del empleado', async () => {
+  const blocks = await ownerApi.getEmployeeTimeOffs(9)
+  assert.equal(last().path, '/api/time-off/employee/9')
+  assert.equal(blocks[0].reason, 'Descanso')
+})
+
+await check('createTimeOff manda employeeId, rango y motivo, y devuelve conflictos', async () => {
+  const result = await ownerApi.createTimeOff({
+    employeeId: 9,
+    startDatetime: '2026-10-16T00:00:00',
+    endDatetime: '2026-10-17T00:00:00',
+    reason: 'Vacaciones',
+  })
+  assert.equal(last().method, 'POST')
+  assert.equal(last().path, '/api/time-off')
+  assert.deepEqual(last().query, { employeeId: '9' })
+  assert.deepEqual(last().body, {
+    startDatetime: '2026-10-16T00:00:00',
+    endDatetime: '2026-10-17T00:00:00',
+    reason: 'Vacaciones',
+  })
+  assert.equal(result.timeOff.id, 32)
+  assert.equal(result.conflicts.length, 1)
+})
+
+await check('createTimeOff manda reason null cuando no se indica', async () => {
+  await ownerApi.createTimeOff({
+    employeeId: 9,
+    startDatetime: '2026-10-16T00:00:00',
+    endDatetime: '2026-10-17T00:00:00',
+  })
+  assert.equal(last().body.reason, null)
+})
+
+await check('deleteTimeOff llama a DELETE del bloqueo', async () => {
+  await ownerApi.deleteTimeOff(32)
+  assert.equal(last().method, 'DELETE')
+  assert.equal(last().path, '/api/time-off/32')
 })
 
 await check('createAppointment usa serviceId + appointmentDateTime con segundos', async () => {

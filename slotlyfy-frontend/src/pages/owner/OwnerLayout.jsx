@@ -9,6 +9,7 @@ const TABS = [
   { to: '/panel/servicios', label: 'Servicios' },
   { to: '/panel/equipo', label: 'Equipo' },
   { to: '/panel/agenda', label: 'Agenda' },
+  { to: '/panel/bloqueos', label: 'Bloqueos' },
   { to: '/panel/citas', label: 'Citas' },
 ]
 

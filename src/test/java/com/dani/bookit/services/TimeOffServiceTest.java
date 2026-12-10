@@ -1,13 +1,18 @@
 package com.dani.bookit.services;
 
+import com.dani.bookit.dto.TimeOffCreationResponseDto;
 import com.dani.bookit.dto.TimeOffRequestDto;
 import com.dani.bookit.dto.TimeOffResponseDto;
+import com.dani.bookit.entities.Appointment;
 import com.dani.bookit.entities.Business;
 import com.dani.bookit.entities.Employee;
+import com.dani.bookit.entities.ServiceOffering;
+import com.dani.bookit.entities.Status;
 import com.dani.bookit.entities.TimeOff;
 import com.dani.bookit.entities.User;
 import com.dani.bookit.exceptions.AccessDeniedCustomException;
 import com.dani.bookit.exceptions.ResourceNotFoundException;
+import com.dani.bookit.repositories.AppointmentRepository;
 import com.dani.bookit.repositories.EmployeeRepository;
 import com.dani.bookit.repositories.TimeOffRepository;
 import org.junit.jupiter.api.Test;
@@ -34,6 +39,8 @@ public class TimeOffServiceTest {
     private TimeOffRepository timeOffRepository;
     @Mock
     private EmployeeRepository employeeRepository;
+    @Mock
+    private AppointmentRepository appointmentRepository;
 
     @InjectMocks
     private TimeOffService timeOffService;
@@ -50,13 +57,41 @@ public class TimeOffServiceTest {
                 "Vacaciones");
 
         when(employeeRepository.findById(2L)).thenReturn(Optional.of(employee));
+        when(appointmentRepository.findActiveOverlappingRange(any(), any(), any())).thenReturn(List.of());
 
-        TimeOffResponseDto result = timeOffService.create(dto, 2L, OWNER_ID);
+        TimeOffCreationResponseDto result = timeOffService.create(dto, 2L, OWNER_ID);
 
-        assertThat(result.getReason()).isEqualTo("Vacaciones");
-        assertThat(result.getEmployeeId()).isEqualTo(2L);
+        assertThat(result.getTimeOff().getReason()).isEqualTo("Vacaciones");
+        assertThat(result.getTimeOff().getEmployeeId()).isEqualTo(2L);
+        assertThat(result.getConflicts()).isEmpty();
         verify(timeOffRepository).save(any(TimeOff.class));
 
+    }
+
+    @Test
+    void create_returnsActiveConflicts_withoutCancellingThem(){
+
+        Employee employee = employee();
+        TimeOffRequestDto dto = new TimeOffRequestDto(
+                LocalDateTime.of(2026, 12, 24, 0, 0),
+                LocalDateTime.of(2026, 12, 26, 0, 0),
+                "Vacaciones");
+        Appointment conflict = appointment(employee);
+
+        when(employeeRepository.findById(2L)).thenReturn(Optional.of(employee));
+        when(appointmentRepository.findActiveOverlappingRange(
+                2L, dto.getStartDatetime(), dto.getEndDatetime()))
+                .thenReturn(List.of(conflict));
+
+        TimeOffCreationResponseDto result = timeOffService.create(dto, 2L, OWNER_ID);
+
+        assertThat(result.getConflicts()).hasSize(1);
+        assertThat(result.getConflicts().get(0).getId()).isEqualTo(50L);
+        assertThat(result.getConflicts().get(0).getClientName()).isEqualTo("Invitada");
+        assertThat(conflict.getStatus()).isEqualTo(Status.CONFIRMED);
+
+        // El bloqueo nunca cancela ni guarda citas: el dueno decide despues.
+        verify(appointmentRepository, never()).save(any());
     }
 
     @Test
@@ -159,6 +194,24 @@ public class TimeOffServiceTest {
         employee.setName("Ana");
         employee.setBusiness(business);
         return employee;
+    }
+
+    private Appointment appointment(Employee employee){
+        ServiceOffering service = new ServiceOffering();
+        service.setId(3L);
+        service.setName("Corte");
+        service.setDuration(60);
+
+        Appointment appointment = new Appointment();
+        appointment.setId(50L);
+        appointment.setAppointmentDatetime(LocalDateTime.of(2026, 12, 24, 10, 0));
+        appointment.setStatus(Status.CONFIRMED);
+        appointment.setServiceOffering(service);
+        appointment.setEmployee(employee);
+        appointment.setGuestName("Invitada");
+        appointment.setGuestPhone("600111222");
+        appointment.setGuestEmail("guest@mail.com");
+        return appointment;
     }
 
     private TimeOff timeOff(Employee employee){

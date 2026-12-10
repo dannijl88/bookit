@@ -7,6 +7,8 @@ import com.dani.bookit.entities.User;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -31,5 +33,25 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
      */
     List<Appointment> findByEmployee_BusinessAndAppointmentDatetimeGreaterThanEqualAndAppointmentDatetimeLessThanOrderByAppointmentDatetimeAsc(
             Business business, LocalDateTime start, LocalDateTime end);
+
+    /**
+     * Citas no canceladas de un empleado cuyo intervalo [inicio, inicio+duracion)
+     * solapa [start, end). La duracion vive en services, asi que el solape se
+     * calcula en PostgreSQL con aritmetica de intervalos. Usa el indice V4 por
+     * employee_id + appointment_datetime. Se usa para avisar de conflictos al
+     * crear un bloqueo, nunca para cancelar citas.
+     */
+    @Query(value = """
+            select a.* from appointments a
+            join services s on s.id = a.service_id
+            where a.employee_id = :employeeId
+              and a.status <> 'CANCELLED'
+              and a.appointment_datetime < :end
+              and a.appointment_datetime + (s.duration * interval '1 minute') > :start
+            order by a.appointment_datetime asc
+            """, nativeQuery = true)
+    List<Appointment> findActiveOverlappingRange(@Param("employeeId") Long employeeId,
+                                                 @Param("start") LocalDateTime start,
+                                                 @Param("end") LocalDateTime end);
 
 }

@@ -55,3 +55,32 @@ export async function setServiceActive(serviceId, active) {
   const { data } = await http.patch(`/api/services/${serviceId}/${suffix}`)
   return data
 }
+
+/* ------------------------------- bloqueos -------------------------------- */
+
+/** GET /api/time-off/employee/{employeeId} -> bloqueos del empleado. */
+export async function getEmployeeTimeOffs(employeeId) {
+  const { data } = await http.get(`/api/time-off/employee/${employeeId}`)
+  return Array.isArray(data) ? data : []
+}
+
+/**
+ * POST /api/time-off?employeeId= → { timeOff, conflicts }.
+ * `conflicts` son las citas activas que caen dentro del rango; no se cancela
+ * ninguna automáticamente.
+ */
+export async function createTimeOff({ employeeId, startDatetime, endDatetime, reason }) {
+  const { data } = await http.post(
+    '/api/time-off',
+    { startDatetime, endDatetime, reason: reason || null },
+    { params: { employeeId } },
+  )
+  return {
+    timeOff: data?.timeOff || null,
+    conflicts: Array.isArray(data?.conflicts) ? data.conflicts : [],
+  }
+}
+
+export async function deleteTimeOff(timeOffId) {
+  await http.delete(`/api/time-off/${timeOffId}`)
+}

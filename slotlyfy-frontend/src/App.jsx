@@ -19,6 +19,7 @@ const OwnerBusinessPage = lazy(() => import('./pages/owner/OwnerBusinessPage'))
 const OwnerServicesPage = lazy(() => import('./pages/owner/OwnerServicesPage'))
 const OwnerTeamPage = lazy(() => import('./pages/owner/OwnerTeamPage'))
 const OwnerAgendaPage = lazy(() => import('./pages/owner/OwnerAgendaPage'))
+const OwnerTimeOffPage = lazy(() => import('./pages/owner/OwnerTimeOffPage'))
 const OwnerAppointmentsPage = lazy(() => import('./pages/owner/OwnerAppointmentsPage'))
 
 export default function App() {
@@ -60,6 +61,7 @@ export default function App() {
                       <Route path="servicios" element={<OwnerServicesPage />} />
                       <Route path="equipo" element={<OwnerTeamPage />} />
                       <Route path="agenda" element={<OwnerAgendaPage />} />
+                      <Route path="bloqueos" element={<OwnerTimeOffPage />} />
                       <Route path="citas" element={<OwnerAppointmentsPage />} />
                     </Route>
                   </Route>
