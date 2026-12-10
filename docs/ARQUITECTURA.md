@@ -227,8 +227,34 @@ o base de datos.
 - Los emails se publican como eventos y se envían después del commit
   (`@TransactionalEventListener(AFTER_COMMIT)`). Un fallo de correo no rompe la
   operación de negocio.
+- El destinatario sale siempre de `appointment.getContactEmail()` (cliente o
+  invitado). Si la cita de invitado no tiene email, no se publica el evento y la
+  creación, el cambio de estado o la cancelación terminan igualmente.
 - Los emails actuales son texto plano (`SimpleMailMessage`). G7 añadirá HTML y
   recordatorios programados.
+
+### 4.8 Citas de invitado (G3a)
+
+G3a prepara el modelo de datos para reservar sin cuenta; el endpoint público y
+el token de gestión llegan en G3b.
+
+- `Appointment` añade `guestName`, `guestPhone`, `guestEmail` y
+  `privacyConsentAt`, todos nullable. `client` pasa a ser opcional en la
+  práctica (`client_id` ya era nullable en V1).
+- `ck_appointments_client_or_guest` garantiza en la base de datos que no hay
+  citas huérfanas: o cliente registrado, o nombre y teléfono de invitado.
+- `PhoneNormalizer.normalize` quita espacios (incluido el espacio duro),
+  guiones y el prefijo `+34`. `Appointment.setGuestPhone` lo aplica al guardar,
+  y el antiabuso de G3b reutilizará la misma función.
+- La entidad expone `getContactName`, `getContactEmail` y `getContactPhone`,
+  que resuelven cliente o invitado. `AppointmentMapper.toDto` (respuestas que
+  puede ver un cliente) solo incluye `clientName`; `toOwnerDto` (listado del
+  propietario) añade `clientPhone` y `clientEmail`. Con `@JsonInclude(NON_NULL)`
+  esos dos campos ni siquiera aparecen fuera del panel del dueño.
+- Las reseñas y `GET /api/appointments/me` siguen exigiendo una cuenta de
+  cliente: si la cita es de invitado, se deniega sin lanzar `NullPointerException`.
+- No hay índices sobre `guest_email`/`guest_phone`: G3a no filtra por ellos. La
+  consulta antiabuso de G3b añadirá el índice que necesite junto con la consulta.
 
 ## 5. Modelo de datos
 
@@ -242,9 +268,11 @@ User (CLIENT / BUSINESS_OWNER)
       │    └── TimeOff (1:N)          — bloqueos puntuales
       ├── ServiceOffering (1:N)       — duración y precio
       └── Appointment (vía Employee)
-           ├── client: User (nullable; G3a añadirá datos de invitado)
+           ├── client: User (nullable)
+           ├── guestName / guestPhone / guestEmail (si no hay cliente)
+           ├── privacyConsentAt
            ├── serviceOffering: ServiceOffering
-           └── Review (1:1) — solo citas COMPLETED
+           └── Review (1:1) — solo citas COMPLETED con cuenta
 ```
 
 Restricciones destacadas:
@@ -260,6 +288,9 @@ Restricciones destacadas:
   significa usar la duración del servicio como paso entre huecos.
 - `business.slug` es `NOT NULL`, único y de 80 caracteres como máximo. Es un
   enlace estable e independiente del nombre visible del negocio.
+- `ck_appointments_client_or_guest` exige que cada cita tenga `client_id` o,
+  si es de invitado, `guest_name` y `guest_phone` no nulos. Los campos
+  `guest_email` y `privacy_consent_at` son opcionales.
 
 ## 6. Migraciones Flyway
 
@@ -274,7 +305,7 @@ aplicada.
 | `V4__index_appointments_employee_datetime.sql` | G1 | Índice `appointments(employee_id, appointment_datetime)`. |
 | `V5__business_slot_step_and_service_min_duration.sql` | G9 | `business.slot_step_minutes` (NULL o 5–120) + mínimo de duración 5; elimina el check inline de 30 de V1 por definición, sin asumir su nombre. |
 | `V6__business_public_slug.sql` | G2 | `business.slug`: backfill con `translate`/regex, sufijos por colisión, `NOT NULL` + `UNIQUE`. |
-| `V7` (pendiente) | G3a | Campos de invitado y consentimiento en la cita. |
+| `V7__guest_appointments.sql` | G3a | `appointments.guest_name`, `guest_phone`, `guest_email`, `privacy_consent_at` (nullable) + check `ck_appointments_client_or_guest`. Guard con mensaje claro si hubiera citas sin cliente. |
 | `V8` (pendiente) | G3b | Hash y caducidad del token de gestión. |
 | `V9` (pendiente) | G7 | Control de recordatorios enviados. |
 | `V10` (pendiente) | G8 | Consentimiento de privacidad del usuario. |
@@ -285,8 +316,10 @@ ejecute las migraciones nuevas. En una base vacía se ejecutan todas.
 
 `FlywaySchemaValidationTest` arranca un PostgreSQL efímero con Testcontainers,
 aplica las migraciones y comprueba que Hibernate en `validate` acepta el
-esquema. También verifica que V1–V6 quedaron aplicadas, que el índice de V4
-existe y que `business.slug` es `NOT NULL` y único.
+esquema. También verifica que V1–V7 quedaron aplicadas, que el índice de V4
+existe, que `business.slug` es `NOT NULL` y único, que `client_id` sigue siendo
+nullable, que las columnas de invitado existen y que el check de V7 está
+presente.
 
 ## 7. Frontend
 
@@ -361,7 +394,9 @@ sano y Flyway aplica las migraciones al arrancar.
 - Suite de backend: `.\mvnw.cmd test` (Windows) o `./mvnw test`.
 - Tests unitarios con JUnit 5, Mockito y AssertJ.
 - Tests de integración con Testcontainers (`postgres:17-alpine`), que requieren
-  Docker en marcha.
+  Docker en marcha. `GuestAppointmentConstraintTest` valida el check de V7 sobre
+  PostgreSQL real y `BusinessSlugConcurrencyTest` comprueba que dos altas
+  simultáneas con el mismo nombre acaban en un conflicto limpio.
 - Los tests que dependen de la fecha usan un `Clock` fijo.
 - Frontend: `npm run verify` y `npm run build`.
 
@@ -370,7 +405,9 @@ sano y Flyway aplica las migraciones al arrancar.
 - Se guarda hora de pared (`LocalDateTime`) con una única zona global.
 - El rate limiting es en memoria y de una sola instancia.
 - No hay pagos reales.
-- La reserva sin cuenta, la agenda del dueño, la reprogramación, los
-  recordatorios y el RGPD están planificados en los grupos G3–G10.
+- La reserva sin cuenta ya tiene modelo de datos y respuestas preparadas (G3a),
+  pero el endpoint público, el token de gestión y el antiabuso son G3b. La
+  agenda del dueño, la reprogramación, los recordatorios y el RGPD están
+  planificados en los grupos G3–G10.
 - El frontend actual es funcional y mobile-first, pero el rediseño visual
   (dirección «Mostrador») se abordará en G10.

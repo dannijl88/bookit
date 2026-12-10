@@ -167,8 +167,29 @@ export default function OwnerAppointmentsPage() {
                     })}
                   </p>
                   <p className="mt-1 text-sm text-slate-600">
-                    {appointment.userName} · {appointment.serviceOfferingName}
+                    {appointment.clientName} · {appointment.serviceOfferingName}
                   </p>
+                  {(appointment.clientPhone || appointment.clientEmail) && (
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      {appointment.clientPhone && (
+                        <a
+                          href={`tel:${appointment.clientPhone}`}
+                          className="hover:text-brand-700"
+                        >
+                          {appointment.clientPhone}
+                        </a>
+                      )}
+                      {appointment.clientPhone && appointment.clientEmail ? ' · ' : ''}
+                      {appointment.clientEmail && (
+                        <a
+                          href={`mailto:${appointment.clientEmail}`}
+                          className="hover:text-brand-700"
+                        >
+                          {appointment.clientEmail}
+                        </a>
+                      )}
+                    </p>
+                  )}
                   <p className="mt-0.5 text-xs text-slate-500">
                     con {appointment.employeeName} · ficha #{appointment.id}
                   </p>

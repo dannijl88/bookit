@@ -90,6 +90,8 @@ Algunas partes del proyecto en las que creo que vale la pena fijarse:
 
 - **Enlace público estable y QR**: cada negocio tiene `business.slug` (único, máximo 80 caracteres) generado desde el nombre con las reglas de la V6: minúsculas, sin tildes ni ñ, solo letras/números y guiones, con sufijos `-2`, `-3`… si hay colisión. Renombrar el negocio **no** cambia el enlace; el dueño puede editarlo explícitamente desde el panel. `GET /api/public/businesses/{slug}` devuelve la ficha activa (404 si está desactivado) y el frontend ofrece `/negocio/:slug`, copia del enlace y descarga de un QR generado en el navegador con `qrcode` (sin servicios externos). Se conserva `/businesses/:id` para enlaces antiguos.
 
+- **Citas de invitado (base de G3a)**: una cita puede pertenecer a un cliente registrado **o** ser de invitado (`guest_name`, `guest_phone`, `guest_email` y `privacy_consent_at`, todos nullable). Un check de base de datos exige cliente o, al menos, nombre y teléfono de invitado. La API expone un único `clientName` (del cliente o del invitado); el teléfono y el email de contacto solo aparecen en el listado del propietario y nunca en las respuestas que ve un cliente. Los teléfonos de invitado se guardan normalizados (sin espacios, guiones ni `+34`) con `PhoneNormalizer`, reutilizable por el antiabuso de G3b. Los emails de cita se omiten sin error si el invitado no dejó dirección. El flujo público de reserva y el token de gestión llegan en G3b.
+
 ## Modelo de datos
 
 Seis entidades principales y sus relaciones:
@@ -101,9 +103,11 @@ User (CLIENT / BUSINESS_OWNER)
       │    └── EmployeeSchedule (1:N) — horario semanal por día
       ├── ServiceOffering (1:N) — duración y precio
       └── Appointment (vía Employee)
-           ├── client: User
+           ├── client: User (opcional)
+           ├── guestName / guestPhone / guestEmail (si no hay cliente)
+           ├── privacyConsentAt (consentimiento del invitado)
            ├── serviceOffering: ServiceOffering
-           └── Review (1:1) — solo sobre citas COMPLETED
+           └── Review (1:1) — solo sobre citas COMPLETED y con cuenta
 ```
 
 ## Seguridad
@@ -252,6 +256,7 @@ El esquema lo versiona **Flyway**; Hibernate corre en `ddl-auto=validate` y solo
 - `V4__index_appointments_employee_datetime.sql` añade el índice `appointments(employee_id, appointment_datetime)` que usan la disponibilidad y la agenda.
 - `V5__business_slot_step_and_service_min_duration.sql` añade `business.slot_step_minutes` (nullable, 5–120) y baja la duración mínima de `services` de 30 a 5 minutos. El check inline de V1 no tiene nombre fijo, así que la migración lo localiza por su definición y lo elimina dinámicamente.
 - `V6__business_public_slug.sql` añade `business.slug` (nullable), rellena las filas existentes con SQL puro (`translate` + `regexp_replace`, sin extensiones), resuelve colisiones con `-2`, `-3`… y termina con `NOT NULL` + `UNIQUE`. El backfill usa las mismas reglas que la generación en Java.
+- `V7__guest_appointments.sql` añade a `appointments` las columnas nullable `guest_name`, `guest_phone`, `guest_email` y `privacy_consent_at`, y el check `ck_appointments_client_or_guest` (cliente **o** nombre + teléfono de invitado). `client_id` ya era nullable en V1, así que no hay que quitar ningún `NOT NULL`. Antes del check, un bloque `DO` aborta con un mensaje claro si hubiera citas antiguas sin cliente. No se añaden índices sobre `guest_email`/`guest_phone` porque en G3a ninguna consulta filtra por ellos; G3b los añadirá junto con su consulta real.
 - `spring.flyway.baseline-on-migrate=true` y `spring.flyway.baseline-version=1`: sobre una base **no vacía sin historial** (como la de la demo en Neon, que ya tenía las tablas) Flyway marca la V1 como aplicada **sin ejecutarla** y solo aplica migraciones nuevas (V2 en adelante). Sobre una base **vacía** (tests, entornos nuevos) ejecuta la V1 normalmente.
 - Para añadir cambios de esquema en el futuro, crea `V2__...sql`, `V3__...sql`, etc. (nunca edites una migración ya aplicada).
 
@@ -276,7 +281,7 @@ El esquema lo versiona **Flyway**; Hibernate corre en `ddl-auto=validate` y solo
 | POST | `/api/appointments` | Reservar cita (valida disponibilidad) | `CLIENT` |
 | GET | `/api/appointments/me` | Mis citas (paginado) | `CLIENT` |
 | PATCH | `/api/appointments/{id}/cancel` | Cancelar mi cita | `CLIENT` |
-| GET | `/api/businesses/{id}/appointments` | Citas del negocio (paginado) | `BUSINESS_OWNER` |
+| GET | `/api/businesses/{id}/appointments` | Citas del negocio, con teléfono y email de contacto | `BUSINESS_OWNER` |
 | PATCH | `/api/appointments/{id}/status` | Cambiar estado de una cita | `BUSINESS_OWNER` |
 | POST | `/api/reviews?appointmentId=` | Dejar reseña (solo citas `COMPLETED`) | `CLIENT` |
 | POST | `/api/time-off?employeeId=` | Bloquear horas o días de un empleado | `BUSINESS_OWNER` |
@@ -317,6 +322,8 @@ Los endpoints están agrupados por recurso, con su descripción, parámetros y r
 - [x] Índice de citas por empleado y fecha, reloj/zona horaria configurable, toggle de Swagger y rate limiting básico
 - [x] Paso de agenda configurable por negocio (15/30 min) y duración mínima de servicio de 5 minutos
 - [x] Enlace público estable por slug, QR descargable generado en el frontend y edición explícita del enlace
+- [x] Base de citas de invitado: campos de invitado y consentimiento, check cliente-o-invitado, normalización de teléfono y datos de contacto solo para el dueño
+- [ ] Reserva pública sin cuenta (G3b): endpoint público, token de gestión y antiabuso
 
 Fuera de alcance por ahora: integración de pagos reales — pendiente de decidir si el proyecto evoluciona hacia un lanzamiento real.
 

@@ -90,7 +90,8 @@ public class BusinessController {
 
     @GetMapping("/{businessId}/appointments")
     @PreAuthorize("hasRole('BUSINESS_OWNER')")
-    @Operation(summary = "Citas del negocio", description = "Obtiene las citas de un negocio para el propietario")
+    @Operation(summary = "Citas del negocio",
+            description = "Obtiene las citas de un negocio para el propietario, incluyendo el telefono y el email de contacto del cliente registrado o del invitado")
     @ApiResponse(responseCode = "200", description = "Citas obtenidas correctamente")
     @ApiResponse(responseCode = "404", description = "Negocio no encontrado")
     public ResponseEntity<Page<AppointmentResponseDto>> findByEmployee(

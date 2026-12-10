@@ -66,6 +66,35 @@ class FlywaySchemaValidationTest {
 				Integer.class);
 		assertThat(appliedV6).isEqualTo(1);
 
+		Integer appliedV7 = jdbcTemplate.queryForObject(
+				"select count(*) from flyway_schema_history where version = '7' and success = true",
+				Integer.class);
+		assertThat(appliedV7).isEqualTo(1);
+
+		Integer clientNullable = jdbcTemplate.queryForObject(
+				"select count(*) from information_schema.columns "
+						+ "where table_name = 'appointments' and column_name = 'client_id' "
+						+ "and is_nullable = 'YES'",
+				Integer.class);
+		assertThat(clientNullable).as("appointments.client_id should stay nullable").isEqualTo(1);
+
+		for (String column : new String[]{"guest_name", "guest_phone", "guest_email",
+				"privacy_consent_at"}) {
+			Integer guestColumn = jdbcTemplate.queryForObject(
+					"select count(*) from information_schema.columns "
+							+ "where table_name = 'appointments' and column_name = ? and is_nullable = 'YES'",
+					Integer.class, column);
+			assertThat(guestColumn).as("appointments.%s should exist and be nullable", column)
+					.isEqualTo(1);
+		}
+
+		Integer guestCheck = jdbcTemplate.queryForObject(
+				"select count(*) from pg_constraint "
+						+ "where conrelid = 'appointments'::regclass and contype = 'c' "
+						+ "and conname = 'ck_appointments_client_or_guest'",
+				Integer.class);
+		assertThat(guestCheck).as("appointments should require client or guest name+phone").isEqualTo(1);
+
 		Integer indexExists = jdbcTemplate.queryForObject(
 				"select count(*) from pg_indexes where indexname = 'idx_appointments_employee_datetime'",
 				Integer.class);

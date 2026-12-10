@@ -1,5 +1,6 @@
 package com.dani.bookit.entities;
 
+import com.dani.bookit.util.PhoneNormalizer;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
@@ -44,5 +45,42 @@ public class Appointment {
     @ManyToOne
     @JoinColumn(name = "employee_id")
     private Employee employee;
+
+    /**
+     * Datos de una cita de invitado. Son nulos cuando la cita pertenece a un
+     * cliente registrado. El check de V7 exige cliente o (nombre + telefono).
+     */
+    @Column(name = "guest_name")
+    private String guestName;
+
+    @Column(name = "guest_phone")
+    private String guestPhone;
+
+    @Column(name = "guest_email")
+    private String guestEmail;
+
+    /** Momento en el que el invitado acepto la politica de privacidad. */
+    @Column(name = "privacy_consent_at")
+    private LocalDateTime privacyConsentAt;
+
+    /** El telefono del invitado se guarda siempre normalizado. */
+    public void setGuestPhone(String guestPhone) {
+        this.guestPhone = PhoneNormalizer.normalize(guestPhone);
+    }
+
+    /** Nombre unico de contacto: cliente registrado o invitado. */
+    public String getContactName() {
+        return client != null ? client.getName() : guestName;
+    }
+
+    /** Email de contacto: cliente registrado o invitado (puede ser null). */
+    public String getContactEmail() {
+        return client != null ? client.getEmail() : guestEmail;
+    }
+
+    /** Telefono de contacto: cliente registrado o invitado. */
+    public String getContactPhone() {
+        return client != null ? client.getPhone() : guestPhone;
+    }
 
 }

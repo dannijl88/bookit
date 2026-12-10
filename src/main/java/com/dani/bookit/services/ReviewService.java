@@ -33,7 +33,9 @@ public class ReviewService {
 
         Appointment appointment = appointmentRepository.findById(appointmentId).orElseThrow(() ->
                 new ResourceNotFoundException("Appointment not found with id: " + appointmentId));
-        if(!appointment.getClient().getId().equals(userId)){
+        // Las resenas siguen exigiendo una cuenta de cliente: una cita de
+        // invitado no tiene cliente y se deniega sin lanzar NPE.
+        if(appointment.getClient() == null || !appointment.getClient().getId().equals(userId)){
             throw new AccessDeniedCustomException("You don't have permission");
         }
         if (appointment.getStatus() != Status.COMPLETED){
@@ -57,7 +59,8 @@ public class ReviewService {
     @Transactional
     public void delete(Long reviewId, Long userId){
         Review review = repository.findById(reviewId).orElseThrow(() -> new ResourceNotFoundException("Review not found with id: " + reviewId));
-        if(!review.getAppointment().getClient().getId().equals(userId)){
+        if(review.getAppointment().getClient() == null
+                || !review.getAppointment().getClient().getId().equals(userId)){
             throw new AccessDeniedCustomException("You don't have permission");
         }
         repository.delete(review);

@@ -26,6 +26,10 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -37,6 +41,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -380,6 +385,82 @@ public class AppointmentServiceTest {
 
     }
 
+    @Test
+    void updateStatus_doesNotPublishEmail_whenGuestHasNoEmail(){
+
+        Appointment appointment = guestAppointment(Status.PENDING, null);
+        when(repository.findById(60L)).thenReturn(Optional.of(appointment));
+
+        AppointmentResponseDto result =
+                appointmentService.updateStatus(60L, new UpdateStatusDto(Status.CONFIRMED), 1L);
+
+        assertThat(result.getStatus()).isEqualTo(Status.CONFIRMED);
+        verify(repository).save(appointment);
+        verify(eventPublisher, never()).publishEvent(any());
+    }
+
+    @Test
+    void updateStatus_notifiesGuestEmail_whenGuestProvidedIt(){
+
+        Appointment appointment = guestAppointment(Status.PENDING, "guest@mail.com");
+        when(repository.findById(60L)).thenReturn(Optional.of(appointment));
+
+        appointmentService.updateStatus(60L, new UpdateStatusDto(Status.CONFIRMED), 1L);
+
+        EmailNotificationEvent event = capturedEmail();
+        assertThat(event.to()).isEqualTo("guest@mail.com");
+        assertThat(event.subject()).isEqualTo("Cita confirmada");
+    }
+
+    @Test
+    void cancel_throwsAccessDenied_whenAppointmentHasNoClient(){
+
+        Appointment appointment = guestAppointment(Status.PENDING, "guest@mail.com");
+        when(userRepository.findById(10L)).thenReturn(Optional.of(user(10L, "Client", "client@mail.com")));
+        when(repository.findById(60L)).thenReturn(Optional.of(appointment));
+
+        assertThatThrownBy(() -> appointmentService.cancel(60L, 10L))
+                .isInstanceOf(AccessDeniedCustomException.class);
+
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void findByBusiness_exposesContactToOwner(){
+
+        Business business = business(1L);
+        Appointment appointment = guestAppointment(Status.PENDING, "guest@mail.com");
+        when(businessRepository.findById(1L)).thenReturn(Optional.of(business));
+        when(repository.findByEmployee_Business(eq(business), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(appointment)));
+
+        Page<AppointmentResponseDto> result =
+                appointmentService.findByBusiness(1L, 1L, PageRequest.of(0, 10));
+
+        AppointmentResponseDto dto = result.getContent().get(0);
+        assertThat(dto.getClientName()).isEqualTo("Invitada");
+        assertThat(dto.getClientPhone()).isEqualTo("600222333");
+        assertThat(dto.getClientEmail()).isEqualTo("guest@mail.com");
+    }
+
+    @Test
+    void findByClient_hidesContactData(){
+
+        User client = user(10L, "Client", "client@mail.com");
+        Appointment appointment = appointment(50L, Status.PENDING);
+        when(userRepository.findById(10L)).thenReturn(Optional.of(client));
+        when(repository.findByClient(eq(client), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(appointment)));
+
+        Page<AppointmentResponseDto> result =
+                appointmentService.findByClient(10L, PageRequest.of(0, 10));
+
+        AppointmentResponseDto dto = result.getContent().get(0);
+        assertThat(dto.getClientName()).isEqualTo("Client");
+        assertThat(dto.getClientPhone()).isNull();
+        assertThat(dto.getClientEmail()).isNull();
+    }
+
     private EmailNotificationEvent capturedEmail(){
         ArgumentCaptor<EmailNotificationEvent> captor = ArgumentCaptor.forClass(EmailNotificationEvent.class);
         verify(eventPublisher).publishEvent(captor.capture());
@@ -436,6 +517,22 @@ public class AppointmentServiceTest {
         appointment.setClient(user(10L, "Client", "client@mail.com"));
         appointment.setServiceOffering(serviceOffering);
         appointment.setAppointmentDatetime(start);
+        return appointment;
+    }
+
+    private Appointment guestAppointment(Status status, String email){
+        Business business = business(1L);
+        Employee employee = employee(2L, "Ana", business);
+        ServiceOffering serviceOffering = serviceOffering(3L, "Corte", business);
+        Appointment appointment = new Appointment();
+        appointment.setId(60L);
+        appointment.setStatus(status);
+        appointment.setAppointmentDatetime(SLOT);
+        appointment.setEmployee(employee);
+        appointment.setServiceOffering(serviceOffering);
+        appointment.setGuestName("Invitada");
+        appointment.setGuestPhone("600222333");
+        appointment.setGuestEmail(email);
         return appointment;
     }
 

@@ -79,14 +79,14 @@ const ROUTES = {
   // El JwtAuthenticationFilter captura el token caducado y responde 401 limpio.
   'GET /api/businesses/999/reviews': () =>
     scenario.expiredToken ? [401, ''] : [404, 'Business not found with id: 999'],
-  'GET /api/businesses/1/appointments': () => (scenario.forbidden ? [403, "You don't have permission"] : [200, page([{ id: 11, appointmentDateTime: '2026-10-15T10:00:00', status: 'PENDING', userId: 42, userName: 'Ana', serviceOfferingId: 3, serviceOfferingName: 'Corte', employeeId: 9, employeeName: 'Lucía' }])]),
+  'GET /api/businesses/1/appointments': () => (scenario.forbidden ? [403, "You don't have permission"] : [200, page([{ id: 11, appointmentDateTime: '2026-10-15T10:00:00', status: 'PENDING', clientName: 'Ana', clientPhone: '600111222', clientEmail: 'ana@mail.com', serviceOfferingId: 3, serviceOfferingName: 'Corte', employeeId: 9, employeeName: 'Lucía' }])]),
   'GET /api/availability': () => [200, ['09:00', '09:30:00', '10:00']],
   'GET /api/schedules/employee/9': () => [200, [{ id: 2, dayOfWeek: 'MONDAY', startTime: '09:00', endTime: '14:00', employeeId: 9, employeeName: 'Lucía' }]],
   'GET /api/appointments/me': () =>
     scenario.noTokenForbidden
       ? [401, '']
-      : [200, page([{ id: 11, appointmentDateTime: '2026-10-15T10:00:00', status: 'COMPLETED', userId: 42, userName: 'Ana', serviceOfferingId: 3, serviceOfferingName: 'Corte', employeeId: 9, employeeName: 'Lucía' }])],
-  'POST /api/appointments': () => (scenario.slotTaken ? [409, 'Slot not available'] : [201, { id: 12, appointmentDateTime: '2026-10-15T09:00:00', status: 'PENDING', userId: 42, userName: 'Ana', serviceOfferingId: 3, serviceOfferingName: 'Corte', employeeId: 9, employeeName: 'Lucía' }]),
+      : [200, page([{ id: 11, appointmentDateTime: '2026-10-15T10:00:00', status: 'COMPLETED', clientName: 'Ana', serviceOfferingId: 3, serviceOfferingName: 'Corte', employeeId: 9, employeeName: 'Lucía' }])],
+  'POST /api/appointments': () => (scenario.slotTaken ? [409, 'Slot not available'] : [201, { id: 12, appointmentDateTime: '2026-10-15T09:00:00', status: 'PENDING', clientName: 'Ana', serviceOfferingId: 3, serviceOfferingName: 'Corte', employeeId: 9, employeeName: 'Lucía' }]),
   'PATCH /api/appointments/11/cancel': () => [200, { id: 11, status: 'CANCELLED' }],
   'PATCH /api/appointments/11/status': () => [200, { id: 11, status: 'CONFIRMED' }],
   'POST /api/reviews': () => (scenario.reviewExists ? [409, 'Review already exists in appointment with id: 11'] : [201, { id: 6, rating: 5, comment: 'Top', appointmentId: 11, serviceName: 'Corte', employeeName: 'Lucía', clientName: 'Ana' }]),

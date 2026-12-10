@@ -87,7 +87,9 @@ public class AppointmentService {
         Appointment newAppointment = AppointmentMapper.toEntity(dto, serviceOffering, employee, user);
         newAppointment.setStatus(Status.PENDING);
         repository.save(newAppointment);
-        publishAppointmentEmail(user.getEmail(), "Cita creada", "Tu cita ha sido creada para el " + dto.getAppointmentDateTime());
+        // Si en el futuro la cita es de invitado y no deja email, el helper no
+        // publica nada y la creacion termina igualmente.
+        publishAppointmentEmail(newAppointment.getContactEmail(), "Cita creada", "Tu cita ha sido creada para el " + dto.getAppointmentDateTime());
         return AppointmentMapper.toDto(newAppointment);
 
     }
@@ -126,7 +128,9 @@ public class AppointmentService {
         User user = userRepository.findById(userId).orElseThrow(() -> new ResourceNotFoundException("User not found with id:" + userId));
         Appointment appointment = repository.findById(appointmentId).orElseThrow(() ->
                 new ResourceNotFoundException("Appointment not found with id: " + appointmentId));
-        if(!appointment.getClient().getId().equals(userId)){
+        // Una cita de invitado no tiene cliente: el endpoint de cancelacion es
+        // solo para clientes registrados, asi que se deniega sin lanzar NPE.
+        if(appointment.getClient() == null || !appointment.getClient().getId().equals(userId)){
             throw new AccessDeniedCustomException("You don't have permission");
         }
         if(appointment.getStatus() == Status.COMPLETED){
@@ -134,7 +138,7 @@ public class AppointmentService {
         }
         appointment.setStatus(Status.CANCELLED);
         repository.save(appointment);
-        publishAppointmentEmail(user.getEmail(), "Cita cancelada", "Tu cita con fecha " + appointment.getAppointmentDatetime() + " ha sido cancelada");
+        publishAppointmentEmail(appointment.getContactEmail(), "Cita cancelada", "Tu cita con fecha " + appointment.getAppointmentDatetime() + " ha sido cancelada");
         return AppointmentMapper.toDto(appointment);
 
     }
@@ -147,7 +151,9 @@ public class AppointmentService {
             throw new AccessDeniedCustomException("You don't have permission");
         }
 
-        return repository.findByEmployee_Business(business, pageable).map(AppointmentMapper::toDto);
+        // El propietario si necesita el telefono/email para contactar al cliente
+        // o al invitado; el resto de respuestas usan la variante segura.
+        return repository.findByEmployee_Business(business, pageable).map(AppointmentMapper::toOwnerDto);
     }
 
     /**
@@ -198,6 +204,11 @@ public class AppointmentService {
     }
 
     private void publishAppointmentEmail(String to, String subject, String body){
+        // Las citas de invitado pueden no tener email: no se envia nada y la
+        // operacion de negocio sigue adelante.
+        if (to == null || to.isBlank()) {
+            return;
+        }
         eventPublisher.publishEvent(new EmailNotificationEvent(to, subject, body));
     }
 
@@ -224,7 +235,8 @@ public class AppointmentService {
                 body = "Tu cita con fecha " + date + " tiene un nuevo estado: " + status + ".";
             }
         }
-        publishAppointmentEmail(appointment.getClient().getEmail(), subject, body);
+        // Cliente registrado o invitado; si no hay email, el helper no envia nada.
+        publishAppointmentEmail(appointment.getContactEmail(), subject, body);
     }
 
 }
