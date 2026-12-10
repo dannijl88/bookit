@@ -88,6 +88,31 @@ export async function getBusinessReviews({ businessId, page = 0, size = 5 }) {
   return toPage(data, size)
 }
 
+/**
+ * GET /api/businesses/{id}/agenda?from=&to=&employeeId=&includeCancelled=
+ * Sólo el propietario. El rango máximo es de 14 días naturales (ambos
+ * incluidos); el backend responde 400 si se excede. Devuelve citas y bloqueos
+ * ordenados por hora de inicio.
+ */
+export async function getBusinessAgenda({
+  businessId,
+  from,
+  to,
+  employeeId,
+  includeCancelled = false,
+}) {
+  const params = { from, to }
+  if (employeeId) params.employeeId = employeeId
+  if (includeCancelled) params.includeCancelled = true
+  const { data } = await http.get(`/api/businesses/${businessId}/agenda`, { params })
+  return {
+    from: data?.from || from,
+    to: data?.to || to,
+    appointments: Array.isArray(data?.appointments) ? data.appointments : [],
+    timeOffs: Array.isArray(data?.timeOffs) ? data.timeOffs : [],
+  }
+}
+
 /** Sólo el propietario del negocio (403 en caso contrario). */
 export async function getBusinessAppointments({
   businessId,

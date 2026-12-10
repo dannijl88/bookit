@@ -80,6 +80,16 @@ const ROUTES = {
   'GET /api/businesses/999/reviews': () =>
     scenario.expiredToken ? [401, ''] : [404, 'Business not found with id: 999'],
   'GET /api/businesses/1/appointments': () => (scenario.forbidden ? [403, "You don't have permission"] : [200, page([{ id: 11, appointmentDateTime: '2026-10-15T10:00:00', status: 'PENDING', clientName: 'Ana', clientPhone: '600111222', clientEmail: 'ana@mail.com', serviceOfferingId: 3, serviceOfferingName: 'Corte', employeeId: 9, employeeName: 'Lucía' }])]),
+  'GET /api/businesses/1/agenda': () => [200, {
+    from: '2026-10-15',
+    to: '2026-10-21',
+    appointments: [
+      { id: 21, appointmentDateTime: '2026-10-15T10:00:00', status: 'CONFIRMED', clientName: 'María López', clientPhone: '600123456', serviceOfferingId: 3, serviceOfferingName: 'Corte', serviceOfferingDuration: 60, employeeId: 9, employeeName: 'Lucía' },
+    ],
+    timeOffs: [
+      { id: 31, startDatetime: '2026-10-15T13:00:00', endDatetime: '2026-10-15T14:00:00', reason: 'Descanso', employeeId: 9, employeeName: 'Lucía' },
+    ],
+  }],
   'GET /api/availability': () => [200, ['09:00', '09:30:00', '10:00']],
   'GET /api/schedules/employee/9': () => [200, [{ id: 2, dayOfWeek: 'MONDAY', startTime: '09:00', endTime: '14:00', employeeId: 9, employeeName: 'Lucía' }]],
   'GET /api/appointments/me': () =>
@@ -272,6 +282,42 @@ await check('getAvailability usa employeeId, serviceOfferingId y date ISO', asyn
     date: '2026-10-15',
   })
   assert.deepEqual(slots, ['09:00', '09:30:00', '10:00'])
+})
+
+await check('getBusinessAgenda manda from, to y employeeId opcional', async () => {
+  const agenda = await businessApi.getBusinessAgenda({
+    businessId: 1,
+    from: '2026-10-15',
+    to: '2026-10-21',
+    employeeId: 9,
+  })
+  assert.equal(last().path, '/api/businesses/1/agenda')
+  assert.deepEqual(last().query, {
+    from: '2026-10-15',
+    to: '2026-10-21',
+    employeeId: '9',
+  })
+  assert.equal(agenda.appointments[0].serviceOfferingDuration, 60)
+  assert.equal(agenda.timeOffs[0].reason, 'Descanso')
+})
+
+await check('getBusinessAgenda no manda employeeId ni includeCancelled por defecto', async () => {
+  await businessApi.getBusinessAgenda({
+    businessId: 1,
+    from: '2026-10-15',
+    to: '2026-10-15',
+  })
+  assert.deepEqual(last().query, { from: '2026-10-15', to: '2026-10-15' })
+})
+
+await check('getBusinessAgenda manda includeCancelled=true cuando se pide', async () => {
+  await businessApi.getBusinessAgenda({
+    businessId: 1,
+    from: '2026-10-15',
+    to: '2026-10-15',
+    includeCancelled: true,
+  })
+  assert.equal(last().query.includeCancelled, 'true')
 })
 
 await check('createAppointment usa serviceId + appointmentDateTime con segundos', async () => {

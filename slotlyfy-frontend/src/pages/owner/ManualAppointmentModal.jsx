@@ -29,7 +29,14 @@ const FORM_ID = 'manual-appointment-form'
  * el campo "otra hora" permite cualquier hora múltiplo de 5 minutos: el
  * servidor valida que quepa en un turno y que no solape con citas ni bloqueos.
  */
-export default function ManualAppointmentModal({ open, onClose, business, onCreated }) {
+export default function ManualAppointmentModal({
+  open,
+  onClose,
+  business,
+  onCreated,
+  initialDate,
+  initialEmployeeId,
+}) {
   const toast = useToast()
 
   const [serviceId, setServiceId] = useState('')
@@ -47,8 +54,8 @@ export default function ManualAppointmentModal({ open, onClose, business, onCrea
   useEffect(() => {
     if (!open) return
     setServiceId('')
-    setEmployeeId('')
-    setDate(toDateInputValue(addDays(startOfToday(), 1)))
+    setEmployeeId(initialEmployeeId ? String(initialEmployeeId) : '')
+    setDate(initialDate || toDateInputValue(addDays(startOfToday(), 1)))
     setSlot('')
     setCustomTime('')
     setGuestName('')
@@ -57,7 +64,7 @@ export default function ManualAppointmentModal({ open, onClose, business, onCrea
     setSubmitting(false)
     setFormError(null)
     setFieldErrors({})
-  }, [open])
+  }, [open, initialDate, initialEmployeeId])
 
   const services = useAsync(
     () => (business ? businessApi.getBusinessServices(business.id) : Promise.resolve([])),

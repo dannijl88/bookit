@@ -16,8 +16,10 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDate;
 import java.util.List;
 
 @RestController
@@ -31,6 +33,7 @@ public class BusinessController {
     private final AppointmentService appointmentService;
     private final ReviewService reviewService;
     private final EmployeeService employeeService;
+    private final AgendaService agendaService;
 
     @PostMapping
     @PreAuthorize("hasRole('BUSINESS_OWNER')")
@@ -118,6 +121,30 @@ public class BusinessController {
         AppointmentResponseDto created = appointmentService.createManual(
                 businessId, dto, userDetails.getUser().getId());
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
+    }
+
+    @GetMapping("/{businessId}/agenda")
+    @PreAuthorize("hasRole('BUSINESS_OWNER')")
+    @Operation(summary = "Agenda del negocio",
+            description = "Devuelve, para un rango maximo de 14 dias, las citas (sin canceladas salvo includeCancelled=true) "
+                    + "y los bloqueos de los empleados del negocio, ordenados por hora de inicio. El filtro employeeId "
+                    + "limita la agenda a un unico empleado del negocio.")
+    @ApiResponse(responseCode = "200", description = "Agenda obtenida correctamente")
+    @ApiResponse(responseCode = "400", description = "Rango invalido o superior a 14 dias")
+    @ApiResponse(responseCode = "403", description = "El negocio no pertenece al propietario")
+    @ApiResponse(responseCode = "404", description = "Negocio o empleado no encontrado")
+    public ResponseEntity<AgendaResponseDto> getAgenda(
+            @PathVariable Long businessId,
+            @RequestParam(name = "from", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(name = "to", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(name = "employeeId", required = false) Long employeeId,
+            @RequestParam(name = "includeCancelled", defaultValue = "false") boolean includeCancelled,
+            @AuthenticationPrincipal CustomUserDetails userDetails){
+        AgendaResponseDto agenda = agendaService.getAgenda(
+                businessId, from, to, employeeId, includeCancelled, userDetails.getUser().getId());
+        return ResponseEntity.ok(agenda);
     }
 
     @GetMapping("/{businessId}/reviews")

@@ -288,6 +288,36 @@ crear una cita de invitado sin que el cliente tenga cuenta.
   hora» validado por el servidor, nombre, teléfono y email opcional. Tras crear,
   cierra el modal y recarga la lista.
 
+### 4.10 Agenda del dueño (G6a)
+
+`GET /api/businesses/{businessId}/agenda?from=&to=&employeeId=&includeCancelled=`
+devuelve la agenda del propietario en un rango de días.
+
+- Solo `BUSINESS_OWNER` y solo sobre un negocio propio: negocio 404 y
+  `owner_id` 403. Si se filtra por `employeeId`, el empleado debe existir y
+  pertenecer a ese mismo negocio (404).
+- Respuesta con dos listas ya ordenadas por hora de inicio: `appointments`
+  (mapeadas con `toOwnerDto`, con teléfono/email de contacto) y `timeOffs`.
+  Por defecto se excluyen las citas `CANCELLED`; `includeCancelled=true` las
+  incluye.
+- El rango es semiabierto en la consulta (`[from 00:00, to+1 00:00)`) y máximo
+  de 14 días naturales contando ambos extremos. Si `to` es anterior a `from` o
+  se excede el máximo, responde 400. Si se omiten las fechas, se usa “hoy” con
+  el `Clock` de la aplicación (zona `APP_TIMEZONE`).
+- **Índices**: las citas usan `idx_appointments_employee_datetime
+  (employee_id, appointment_datetime)` de V4. Con filtro de empleado la consulta
+  es un range scan directo; sin filtro, el join por `employee_id` acota a los
+  empleados del negocio y el índice resuelve el rango de fechas. Los bloqueos
+  usan `idx_time_off_employee_range (employee_id, start_datetime, end_datetime)`
+  de V2 con la condición de solape `start < rangeEnd AND end > rangeStart`.
+  G6a no requiere migración.
+- En el panel, la pestaña **Agenda** ofrece vista de día (hoy por defecto) y de
+  semana (lunes a domingo), navegación anterior/siguiente/Hoy, chips por
+  empleado, citas y bloqueos ordenados, teléfono `tel:` y WhatsApp (`wa.me`),
+  un panel inferior con las acciones permitidas por estado y cancelación
+  confirmada con el `Modal` del proyecto. «Nueva cita» reutiliza el formulario
+  de G4 precargando día y empleado.
+
 ## 5. Modelo de datos
 
 Entidades principales:
@@ -363,7 +393,8 @@ presente.
 - Autenticación: login y registro.
 - Cliente: mis citas y reseñas.
 - Propietario (`/panel`): negocio (con «Tu enlace», copia y QR descargable),
-  servicios, equipo y citas (incluida la creación manual con «Nueva cita»).
+  servicios, equipo, agenda diaria/semanal y citas (incluida la creación manual
+  con «Nueva cita»).
 - Guards por rol en `routes/guards.jsx`.
 
 Las llamadas a la API están centralizadas en `src/api/` y el cliente HTTP en
@@ -439,7 +470,8 @@ sano y Flyway aplica las migraciones al arrancar.
 - No hay pagos reales.
 - La reserva sin cuenta ya tiene modelo de datos y respuestas preparadas (G3a),
   pero el endpoint público, el token de gestión y el antiabuso son G3b. G4 ya
-  permite al dueño crear citas manuales; la agenda completa del dueño, la
-  reprogramación, los recordatorios y el RGPD están planificados en G5–G10.
+  permite al dueño crear citas manuales y G6a ofrece la agenda con sus bloqueos;
+  la gestión de bloqueos con aviso de conflictos (G6b), la reprogramación, los
+  recordatorios y el RGPD están planificados en G6b–G10.
 - El frontend actual es funcional y mobile-first, pero el rediseño visual
   (dirección «Mostrador») se abordará en G10.

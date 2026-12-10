@@ -18,4 +18,18 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
     Page<Appointment> findByClient(User client, Pageable pageable);
     Page<Appointment> findByEmployee_Business(Business business, Pageable pageable);
 
+    /**
+     * Citas de un empleado en un rango semiabierto [start, end), ordenadas.
+     * Aprovecha el indice V4 (employee_id, appointment_datetime).
+     */
+    List<Appointment> findByEmployeeAndAppointmentDatetimeGreaterThanEqualAndAppointmentDatetimeLessThanOrderByAppointmentDatetimeAsc(
+            Employee employee, LocalDateTime start, LocalDateTime end);
+
+    /**
+     * Citas de todos los empleados de un negocio en [start, end), ordenadas.
+     * El join usa employee_id y luego el indice V4 para la parte de fecha.
+     */
+    List<Appointment> findByEmployee_BusinessAndAppointmentDatetimeGreaterThanEqualAndAppointmentDatetimeLessThanOrderByAppointmentDatetimeAsc(
+            Business business, LocalDateTime start, LocalDateTime end);
+
 }

@@ -51,6 +51,7 @@ public class AppointmentMapper {
         dto.setEmployeeName(appointment.getEmployee().getName());
         dto.setServiceOfferingId(appointment.getServiceOffering().getId());
         dto.setServiceOfferingName(appointment.getServiceOffering().getName());
+        dto.setServiceOfferingDuration(appointment.getServiceOffering().getDuration());
         return dto;
 
     }
