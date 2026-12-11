@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { appointmentApi, businessApi } from '../../api'
 import useAsync from '../../hooks/useAsync'
+import useEmployeeSchedules from '../../hooks/useEmployeeSchedules'
 import { useToast } from '../../hooks/useToast'
 import { extractApiError } from '../../lib/errors'
 import {
@@ -9,10 +10,12 @@ import {
   formatDuration,
   formatLongDate,
   isSlotInPast,
+  parseLocalDateTime,
   slotToShortTime,
   startOfToday,
   toDateInputValue,
 } from '../../lib/format'
+import { isWorkingDay, weekdayKey } from '../../lib/schedules'
 import Modal from '../../components/ui/Modal'
 import Button from '../../components/ui/Button'
 import { Input, Select } from '../../components/ui/FormControls'
@@ -85,6 +88,20 @@ export default function ManualAppointmentModal({
     () => (employees.data || []).filter((item) => item.active !== false),
     [employees.data],
   )
+
+  const employeeSchedules = useEmployeeSchedules(employeeId, { immediate: open })
+  // Sin datos de horario no se atenúa nada: se conserva el comportamiento previo.
+  const workingDays = employeeSchedules.hasSchedules ? employeeSchedules.workingDays : null
+
+  useEffect(() => {
+    if (!date || !workingDays) return
+    const parsed = parseLocalDateTime(`${date}T00:00:00`)
+    if (parsed && !isWorkingDay(parsed, workingDays)) {
+      setDate('')
+      setSlot('')
+      setCustomTime('')
+    }
+  }, [date, workingDays])
 
   const {
     data: rawSlots,
@@ -238,20 +255,28 @@ export default function ManualAppointmentModal({
             {Array.from({ length: DAYS_OFFERED }, (_, index) => {
               const dateObject = addDays(startOfToday(), index)
               const value = toDateInputValue(dateObject)
+              const unavailable = workingDays
+                ? !workingDays.has(weekdayKey(dateObject))
+                : false
+              const selected = date === value && !unavailable
               return (
                 <button
                   key={value}
                   type="button"
+                  disabled={unavailable}
+                  title={unavailable ? 'Sin turno este día' : undefined}
                   onClick={() => {
                     setDate(value)
                     setSlot('')
                     setCustomTime('')
                   }}
-                  aria-pressed={date === value}
+                  aria-pressed={selected}
                   className={`flex w-16 shrink-0 flex-col items-center rounded-xl border py-2 transition ${
-                    date === value
+                    selected
                       ? 'border-brand-600 bg-brand-600 text-white shadow-sm'
-                      : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50'
+                      : unavailable
+                        ? 'cursor-not-allowed border-slate-200 bg-slate-50 text-slate-300'
+                        : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50'
                   }`}
                 >
                   <span className="text-[11px] font-medium capitalize opacity-80">
@@ -265,6 +290,30 @@ export default function ManualAppointmentModal({
               )
             })}
           </div>
+
+          {employeeId && employeeSchedules.loading && (
+            <p className="mt-1.5 text-xs text-slate-500">Comprobando turnos…</p>
+          )}
+          {employeeId && !employeeSchedules.loading && employeeSchedules.errorMessage && (
+            <p className="mt-1.5 text-xs text-amber-700">
+              No hemos podido comprobar los turnos del profesional; puedes elegir cualquier día.
+            </p>
+          )}
+          {employeeId &&
+            !employeeSchedules.loading &&
+            !employeeSchedules.errorMessage &&
+            !employeeSchedules.hasSchedules && (
+              <p className="mt-1.5 text-xs text-amber-700">
+                Este profesional todavía no tiene ningún turno configurado. Puedes escribir una
+                hora, pero el servidor la rechazará si queda fuera de su horario.
+              </p>
+            )}
+          {workingDays && (
+            <p className="mt-1.5 text-xs text-slate-500">
+              Los días atenuados no tienen turno para este profesional.
+            </p>
+          )}
+
           {fieldErrors.date && (
             <p className="mt-1.5 text-xs font-medium text-rose-600">{fieldErrors.date}</p>
           )}

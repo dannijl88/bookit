@@ -344,6 +344,44 @@ empleado) y responde `201` con `{ timeOff, conflicts }`.
 - **Sin migración**: se reutilizan la tabla `time_off` y el índice
   `idx_time_off_employee_range` de V2.
 
+### 4.12 Pulido de la experiencia (G6c)
+
+G6c no cambia el modelo de datos ni añade migraciones: solo reutiliza endpoints
+existentes y ajusta la interfaz y los mensajes de error.
+
+- **Edición del negocio**: la pestaña **Negocio** edita nombre, dirección,
+  teléfono, horario de apertura y `slotStepMinutes` con el `PATCH
+  /api/businesses/{id}` existente (ownership por `owner_id` y validación 5–120
+  con `null` = automático). El cuerpo sigue exigiendo `category`, que el
+  formulario reenvía sin cambios, y **omite `slug`**: renombrar no modifica el
+  enlace público. La interfaz ofrece `Automático`, `15` y `30` minutos, muestra
+  carga/error/éxito y deshabilita el guardado hasta que hay cambios reales.
+- **Cachés**: actualizar un negocio sigue usando `@CacheEvict(value =
+  "businesses", allEntries = true)`, lo que cubre los listados por categoría y
+  las entradas `owner-*`, `id-*` y `slug-*`. La caché `appointments` no se toca:
+  los DTO de cita no incrustan datos del negocio, así que no quedan obsoletos.
+- **Avisos de éxito**: el componente `Toast` existente confirma la creación
+  manual de citas, los cambios de estado (confirmar/completar/cancelar), el alta
+  y borrado de bloqueos y el guardado del negocio, con mensajes cortos en
+  español.
+- **Días sin turno**: la reserva pública y el alta manual cargan los turnos del
+  profesional con `GET /api/schedules/employee/{employeeId}` y atenúan los días
+  de la ventana de 14 días cuyo `DayOfWeek` no aparece en ningún tramo. Si no hay
+  horarios o la consulta falla, no se desactiva ningún día (se conserva el
+  comportamiento anterior) y se muestra un aviso; si el profesional no tiene
+  ningún turno, se avisa explícitamente. Al cambiar de profesional se limpia el
+  día seleccionado si deja de ser válido.
+- **Motivos de rechazo**: `AppointmentService` mantiene el mismo `409` y el
+  mismo cuerpo de texto plano, pero distingue entre hora fuera del turno
+  (`Appointment time is outside the professional's schedule`), hueco ocupado
+  (`Slot already occupied by another appointment`), bloqueo del negocio (`Slot
+  blocked by the business`) y hora no alineada con el paso de huecos (`Start
+  time does not match an available slot`). El frontend traduce cada mensaje a
+  español; se conserva la traducción antigua de `Slot not available` por
+  compatibilidad.
+- **Sin migración**: las columnas `slug` y `slot_step_minutes` ya existen desde
+  versiones anteriores.
+
 ## 5. Modelo de datos
 
 Entidades principales:
@@ -496,9 +534,10 @@ sano y Flyway aplica las migraciones al arrancar.
 - No hay pagos reales.
 - La reserva sin cuenta ya tiene modelo de datos y respuestas preparadas (G3a),
   pero el endpoint público, el token de gestión y el antiabuso son G3b. G4 ya
-  permite al dueño crear citas manuales, G6a ofrece la agenda con sus bloqueos y
+  permite al dueño crear citas manuales, G6a ofrece la agenda con sus bloqueos,
   G6b gestiona los bloqueos avisando de las citas afectadas sin cancelarlas
-  automáticamente; la reprogramación, los recordatorios y el RGPD están
-  planificados en G7–G10.
+  automáticamente y G6c pule la edición del negocio, los avisos de éxito y los
+  selectores de día según los turnos; la reprogramación, los recordatorios y el
+  RGPD están planificados en G7–G10.
 - El frontend actual es funcional y mobile-first, pero el rediseño visual
   (dirección «Mostrador») se abordará en G10.

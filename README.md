@@ -52,7 +52,7 @@ Aplicación desplegada y funcionando:
 
 Slotlyfy conecta dos tipos de usuario:
 
-- **Dueños de negocio (`BUSINESS_OWNER`)**: crean su negocio, dan de alta empleados con su horario semanal, publican los servicios que ofrecen (con duración y precio), gestionan las citas que les llegan (incluida la creación manual de una cita para un cliente sin cuenta), consultan su agenda diaria o semanal con citas y bloqueos, gestionan los bloqueos de cada profesional con aviso de las citas afectadas, y pueden consultar las reseñas que reciben.
+- **Dueños de negocio (`BUSINESS_OWNER`)**: crean su negocio y editan sus datos (nombre, dirección, teléfono, horario y paso de la agenda) sin romper el enlace público, dan de alta empleados con su horario semanal, publican los servicios que ofrecen (con duración y precio), gestionan las citas que les llegan (incluida la creación manual de una cita para un cliente sin cuenta), consultan su agenda diaria o semanal con citas y bloqueos, gestionan los bloqueos de cada profesional con aviso de las citas afectadas, y pueden consultar las reseñas que reciben.
 - **Clientes (`CLIENT`)**: buscan negocios por categoría, consultan los servicios y la disponibilidad real de cada empleado para una fecha concreta, reservan, cancelan sus propias citas y dejan una reseña una vez completado el servicio.
 
 El corazón del proyecto es el **cálculo de disponibilidad**: a partir del horario semanal de un empleado, la duración del servicio elegido y las citas ya existentes ese día, el sistema genera en tiempo real los huecos libres reales — no son horas fijas predefinidas, se calculan dinámicamente.
@@ -97,6 +97,8 @@ Algunas partes del proyecto en las que creo que vale la pena fijarse:
 - **Agenda del dueño (G6a)**: `GET /api/businesses/{businessId}/agenda?from=&to=&employeeId=&includeCancelled=` devuelve las citas del negocio (excluye `CANCELLED` salvo `includeCancelled=true`) y los bloqueos (`TimeOff`) de sus empleados dentro del rango, ordenados por hora de inicio. El rango máximo es de 14 días naturales y se valida con el `Clock`/zona configurada; las fechas omitidas usan “hoy”. El panel añade una pestaña **Agenda** con vista de día (hoy por defecto) y semana, navegación anterior/siguiente/Hoy, chips por empleado, acciones rápidas sobre cada cita (confirmar, completar, cancelar con confirmación) y reutilización del alta manual precargando día y profesional.
 
 - **Bloqueos con aviso de conflictos (G6b)**: `POST /api/time-off?employeeId=` crea un bloqueo de disponibilidad (día completo, rango de días u horas sueltas, con motivo opcional) y devuelve `{ timeOff, conflicts }`, donde `conflicts` son las citas activas que ya caen dentro del rango. **No se cancela ninguna cita automáticamente**: el dueño ve la lista en un modal y decide cita por cita, reutilizando la cancelación del dueño (que envía email si hay dirección) o dejándolas. Los solapes se calculan en PostgreSQL con la duración del servicio; las citas `CANCELLED` no cuentan. El panel añade la pestaña **Bloqueos** para ver, crear y eliminar bloqueos por profesional.
+
+- **Pulido de la experiencia (G6c)**: la pestaña **Negocio** ya permite editar nombre, dirección, teléfono, horario de apertura y paso de la agenda (`Automático`, 15 o 30 min) reutilizando `PATCH /api/businesses/{id}`. Renombrar no cambia el slug, la categoría se mantiene y el guardado solo se habilita si hay cambios. Los selectores de día de la reserva pública y del alta manual atenúan los días sin turno del profesional usando `GET /api/schedules/employee/{employeeId}`; si no hay horario o la consulta falla, se conserva el comportamiento anterior y se muestra un aviso claro. Las citas rechazadas explican si la hora está ocupada, fuera de turno o bloqueada, y las acciones del panel (crear/confirmar/completar/cancelar citas, crear/eliminar bloqueos y guardar el negocio) muestran un `Toast` de éxito. Sin migración nueva.
 
 ## Modelo de datos
 
@@ -274,7 +276,7 @@ El esquema lo versiona **Flyway**; Hibernate corre en `ddl-auto=validate` y solo
 | GET | `/api/users/me` | Perfil del usuario autenticado | Autenticado |
 | POST | `/api/auth/login` | Login, devuelve JWT, `userId` y `role` | Público |
 | POST | `/api/businesses` | Crear negocio (slug generado si no se envía) | `BUSINESS_OWNER` |
-| PATCH | `/api/businesses/{id}` | Actualizar negocio, incluido el slug explícito | `BUSINESS_OWNER` |
+| PATCH | `/api/businesses/{id}` | Editar datos y `slotStepMinutes` (`null` = automático); el slug solo cambia si se envía | `BUSINESS_OWNER` |
 | GET | `/api/businesses?category=` | Listar negocios por categoría (paginado) | Público |
 | GET | `/api/businesses/{id}` | Ficha pública por id (compatibilidad) | Público |
 | GET | `/api/public/businesses/{slug}` | Ficha pública por enlace estable | Público |
@@ -334,6 +336,7 @@ Los endpoints están agrupados por recurso, con su descripción, parámetros y r
 - [x] Cita manual del dueño: alta de invitado confirmada, reutilizando bloqueo y validación del intervalo, con formulario en el panel
 - [x] Agenda del dueño: vista diaria/semanal con citas y bloqueos, filtro por empleado y acciones rápidas
 - [x] Bloqueos con aviso de conflictos: alta por día/rango/horas, lista de citas afectadas y cancelación manual cita por cita
+- [x] Pulido G6c: edición de datos del negocio, avisos de éxito, días sin turno atenuados y motivos concretos al rechazar una cita
 - [ ] Reserva pública sin cuenta (G3b): endpoint público, token de gestión y antiabuso
 
 Fuera de alcance por ahora: integración de pagos reales — pendiente de decidir si el proyecto evoluciona hacia un lanzamiento real.

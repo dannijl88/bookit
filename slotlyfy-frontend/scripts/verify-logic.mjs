@@ -15,6 +15,11 @@ import {
 } from '../src/lib/format.js'
 import { buildPage, dedupeAndSort, toPage, pageWindow } from '../src/lib/pagination.js'
 import { homePathForRole, ROLES } from '../src/lib/domain.js'
+import {
+  isWorkingDay,
+  weekdayKey,
+  workingWeekdays,
+} from '../src/lib/schedules.js'
 import { resolveListState, resolvePanelState } from '../src/lib/viewState.js'
 
 let checks = 0
@@ -145,6 +150,34 @@ check('homePathForRole manda a cada rol a su área (sin bucles)', () => {
   assert.equal(homePathForRole(ROLES.CLIENT), '/mis-citas')
   assert.equal(homePathForRole(ROLES.ADMIN), '/')
   assert.equal(homePathForRole(null), '/')
+})
+
+console.log('schedules.js · días con turno')
+
+check('weekdayKey traduce el día local al enum del backend', () => {
+  // 2026-10-12 es lunes; 2026-10-18 es domingo.
+  assert.equal(weekdayKey(new Date(2026, 9, 12)), 'MONDAY')
+  assert.equal(weekdayKey(new Date(2026, 9, 18)), 'SUNDAY')
+})
+
+check('workingWeekdays reúne los días con algún turno', () => {
+  const days = workingWeekdays([
+    { dayOfWeek: 'MONDAY' },
+    { dayOfWeek: 'WEDNESDAY' },
+    { dayOfWeek: 'MONDAY' },
+  ])
+  assert.deepEqual([...days].sort(), ['MONDAY', 'WEDNESDAY'])
+})
+
+check('isWorkingDay no atenúa nada cuando no hay horario conocido', () => {
+  assert.equal(isWorkingDay(new Date(2026, 9, 12), null), true)
+  assert.equal(isWorkingDay(new Date(2026, 9, 12), new Set()), true)
+})
+
+check('isWorkingDay marca como no disponible un día sin turno', () => {
+  const days = workingWeekdays([{ dayOfWeek: 'MONDAY' }])
+  assert.equal(isWorkingDay(new Date(2026, 9, 12), days), true)
+  assert.equal(isWorkingDay(new Date(2026, 9, 13), days), false)
 })
 
 console.log('viewState.js · estados de carga')

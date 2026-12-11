@@ -73,6 +73,11 @@ const ROUTES = {
   'GET /api/businesses/1': () => [200, BUSINESS],
   'GET /api/businesses/999': () => [404, 'Business not found with id: 999'],
   'GET /api/businesses/mine': () => [200, [BUSINESS]],
+  'PATCH /api/businesses/1': () => [200, {
+    ...BUSINESS,
+    name: 'Studio Bella Renovado',
+    slotStepMinutes: null,
+  }],
   'GET /api/businesses/1/services': () => [200, [{ id: 3, name: 'Corte', description: 'Corte unisex', price: 24.5, duration: 45, businessId: 1, businessName: 'Studio Bella', active: true }]],
   'GET /api/businesses/1/employees': () => [200, [{ id: 9, name: 'Lucía', active: true, businessId: 1, businessName: 'Studio Bella' }]],
   'GET /api/businesses/1/reviews': () => [200, page([{ id: 5, rating: 5, comment: 'Genial', appointmentId: 1, serviceName: 'Corte', employeeName: 'Lucía', clientName: 'Ana' }])],
@@ -274,6 +279,34 @@ await check('getMyBusinesses lee /api/businesses/mine con Authorization', async 
   assert.equal(mine.length, 1)
   assert.equal(mine[0].name, 'Studio Bella')
   clearToken()
+})
+
+await check('updateBusiness manda los datos editables y conserva el slug si no se envía', async () => {
+  await businessApi.updateBusiness(1, {
+    name: 'Studio Bella Renovado',
+    address: 'Calle Nueva 3',
+    phone: '910 111 222',
+    category: 'Peluquería',
+    openingHours: '10:00-19:00',
+    slotStepMinutes: null,
+  })
+  assert.equal(last().method, 'PATCH')
+  assert.equal(last().path, '/api/businesses/1')
+  assert.deepEqual(last().body, {
+    name: 'Studio Bella Renovado',
+    address: 'Calle Nueva 3',
+    phone: '910 111 222',
+    category: 'Peluquería',
+    openingHours: '10:00-19:00',
+    slotStepMinutes: null,
+  })
+  assert.equal('slug' in last().body, false)
+})
+
+await check('getEmployeeSchedules pide los turnos semanales del profesional', async () => {
+  const schedules = await ownerApi.getEmployeeSchedules(9)
+  assert.equal(last().path, '/api/schedules/employee/9')
+  assert.equal(schedules[0].dayOfWeek, 'MONDAY')
 })
 
 await check('getAvailability usa employeeId, serviceOfferingId y date ISO', async () => {
@@ -538,6 +571,22 @@ await check('extractApiError traduce los mensajes del backend', () => {
   assert.equal(
     extractApiError(plain(409, 'This schedule overlaps with existing schedule')),
     'Ese tramo se solapa con un horario que ya existe.',
+  )
+  assert.equal(
+    extractApiError(plain(409, "Appointment time is outside the professional's schedule")),
+    'Esa hora queda fuera del turno del profesional. Elige otra hora u otro día.',
+  )
+  assert.equal(
+    extractApiError(plain(409, 'Slot already occupied by another appointment')),
+    'Ese horario acaba de ocuparse. Elige otra hora.',
+  )
+  assert.equal(
+    extractApiError(plain(409, 'Slot blocked by the business')),
+    'Ese horario está bloqueado por el negocio. Elige otra hora.',
+  )
+  assert.equal(
+    extractApiError(plain(409, 'Start time does not match an available slot')),
+    'Elige una de las horas disponibles que te mostramos.',
   )
   assert.equal(
     extractApiError(plain(400, 'Appointment status not completed')),

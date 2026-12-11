@@ -49,7 +49,9 @@ public class BusinessController {
 
     @PatchMapping("/{id}")
     @PreAuthorize("hasRole('BUSINESS_OWNER')")
-    @Operation(summary = "Actualizar negocio", description = "Actualiza los datos de un negocio")
+    @Operation(summary = "Actualizar negocio",
+            description = "Actualiza nombre, dirección, teléfono, horario de apertura, categoría y paso de agenda. "
+                    + "El slug solo cambia si se envía explícitamente; renombrar no modifica el enlace público.")
     @ApiResponse(responseCode = "200", description = "Negocio actualizado correctamente")
     @ApiResponse(responseCode = "404", description = "Negocio no encontrado")
     @ApiResponse(responseCode = "403", description = "Acceso denegado")
@@ -113,7 +115,7 @@ public class BusinessController {
     @ApiResponse(responseCode = "400", description = "Fecha pasada o hora no múltipla de 5 minutos")
     @ApiResponse(responseCode = "403", description = "El negocio no pertenece al propietario")
     @ApiResponse(responseCode = "404", description = "Negocio, empleado o servicio no encontrado")
-    @ApiResponse(responseCode = "409", description = "La hora no cabe en un turno o se solapa con una cita o bloqueo")
+    @ApiResponse(responseCode = "409", description = "Hora ocupada, fuera del turno del profesional o bloqueada")
     public ResponseEntity<AppointmentResponseDto> createManualAppointment(
             @PathVariable Long businessId,
             @Valid @RequestBody ManualAppointmentRequestDto dto,

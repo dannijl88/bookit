@@ -4,6 +4,8 @@ import { useAuth } from '../../auth/AuthContext'
 import { appointmentApi } from '../../api'
 import { useToast } from '../../hooks/useToast'
 import useAsync from '../../hooks/useAsync'
+import useEmployeeSchedules from '../../hooks/useEmployeeSchedules'
+import { weekdayKey } from '../../lib/schedules'
 import { extractApiError } from '../../lib/errors'
 import {
   addDays,
@@ -92,12 +94,27 @@ export default function BookingModal({
       const dateObject = addDays(today, index)
       return {
         value,
+        weekday: weekdayKey(dateObject),
         label: dateObject.toLocaleDateString('es-ES', { weekday: 'short' }),
         day: String(dateObject.getDate()),
         month: dateObject.toLocaleDateString('es-ES', { month: 'short' }),
       }
     })
   }, [])
+
+  const employeeSchedules = useEmployeeSchedules(employeeId, { immediate: open })
+  // Sin datos de horario no se atenúa nada: se conserva el comportamiento previo.
+  const workingDays = employeeSchedules.hasSchedules ? employeeSchedules.workingDays : null
+
+  useEffect(() => {
+    if (!date || !workingDays) return
+    const option = dayOptions.find((item) => item.value === date)
+    if (option && !workingDays.has(option.weekday)) {
+      setDate('')
+      setSlot('')
+      setConfirmError(null)
+    }
+  }, [date, dayOptions, workingDays])
 
   const { data: rawSlots, loading: slotsLoading, errorMessage: slotsError, reload } = useAsync(
     () => appointmentApi.getAvailability({ employeeId, serviceOfferingId: serviceId, date }),
@@ -222,31 +239,65 @@ export default function BookingModal({
                   role="group"
                   aria-label="Seleccionar día"
                 >
-                  {dayOptions.map((option) => (
-                    <button
-                      key={option.value}
-                      type="button"
-                      onClick={() => {
-                        setDate(option.value)
-                        setSlot('')
-                      }}
-                      aria-pressed={date === option.value}
-                      className={`flex w-16 shrink-0 flex-col items-center rounded-xl border py-2 transition ${
-                        date === option.value
-                          ? 'border-brand-600 bg-brand-600 text-white shadow-sm'
-                          : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50'
-                      }`}
-                    >
-                      <span className="text-[11px] font-medium capitalize opacity-80">
-                        {option.label}
-                      </span>
-                      <span className="text-base font-bold leading-tight">{option.day}</span>
-                      <span className="text-[11px] font-medium capitalize opacity-80">
-                        {option.month}
-                      </span>
-                    </button>
-                  ))}
+                  {dayOptions.map((option) => {
+                    const unavailable = workingDays
+                      ? !workingDays.has(option.weekday)
+                      : false
+                    const selected = date === option.value && !unavailable
+                    return (
+                      <button
+                        key={option.value}
+                        type="button"
+                        disabled={unavailable}
+                        title={unavailable ? 'Sin turno este día' : undefined}
+                        onClick={() => {
+                          setDate(option.value)
+                          setSlot('')
+                        }}
+                        aria-pressed={selected}
+                        className={`flex w-16 shrink-0 flex-col items-center rounded-xl border py-2 transition ${
+                          selected
+                            ? 'border-brand-600 bg-brand-600 text-white shadow-sm'
+                            : unavailable
+                              ? 'cursor-not-allowed border-slate-200 bg-slate-50 text-slate-300'
+                              : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50'
+                        }`}
+                      >
+                        <span className="text-[11px] font-medium capitalize opacity-80">
+                          {option.label}
+                        </span>
+                        <span className="text-base font-bold leading-tight">{option.day}</span>
+                        <span className="text-[11px] font-medium capitalize opacity-80">
+                          {option.month}
+                        </span>
+                      </button>
+                    )
+                  })}
                 </div>
+
+                {employeeId && employeeSchedules.loading && (
+                  <p className="mt-1.5 text-xs text-slate-500">Comprobando turnos…</p>
+                )}
+                {employeeId && !employeeSchedules.loading && employeeSchedules.errorMessage && (
+                  <p className="mt-1.5 text-xs text-amber-700">
+                    No hemos podido comprobar los turnos del profesional; puedes elegir cualquier
+                    día.
+                  </p>
+                )}
+                {employeeId &&
+                  !employeeSchedules.loading &&
+                  !employeeSchedules.errorMessage &&
+                  !employeeSchedules.hasSchedules && (
+                    <p className="mt-1.5 text-xs text-amber-700">
+                      Este profesional todavía no tiene ningún turno configurado. Puedes consultar
+                      las horas, pero es posible que no haya ninguna.
+                    </p>
+                  )}
+                {workingDays && (
+                  <p className="mt-1.5 text-xs text-slate-500">
+                    Los días atenuados no tienen turno para este profesional.
+                  </p>
+                )}
               </div>
 
               <div className="flex justify-end">

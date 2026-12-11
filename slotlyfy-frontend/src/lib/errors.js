@@ -7,6 +7,16 @@
  *   · 403 -> token válido pero sin permisos para la acción.
  */
 const FRIENDLY_MESSAGES = {
+  // Mensajes concretos que devuelve AppointmentService según el motivo.
+  "appointment time is outside the professional's schedule":
+    'Esa hora queda fuera del turno del profesional. Elige otra hora u otro día.',
+  'slot already occupied by another appointment':
+    'Ese horario acaba de ocuparse. Elige otra hora.',
+  'slot blocked by the business':
+    'Ese horario está bloqueado por el negocio. Elige otra hora.',
+  'start time does not match an available slot':
+    'Elige una de las horas disponibles que te mostramos.',
+  // Compatibilidad con respuestas antiguas del backend.
   'slot not available': 'Ese horario acaba de ocuparse. Elige otra hora.',
   'this schedule overlaps with existing schedule':
     'Ese tramo se solapa con un horario que ya existe.',

@@ -34,6 +34,7 @@ public class AppointmentController {
     @ApiResponse(responseCode = "201", description = "Cita creada correctamente")
     @ApiResponse(responseCode = "400", description = "Datos inválidos")
     @ApiResponse(responseCode = "404", description = "Recurso no encontrado")
+    @ApiResponse(responseCode = "409", description = "Hora ocupada, fuera del turno del profesional o bloqueada")
     public ResponseEntity<AppointmentResponseDto> create(@Valid @RequestBody AppointmentRequestDto appointmentRequestDto, @AuthenticationPrincipal CustomUserDetails userDetails){
 
         AppointmentResponseDto dto = service.create(appointmentRequestDto, userDetails.getUser().getId());

@@ -65,7 +65,10 @@ public class AppointmentService {
 
         List<LocalTime> availableSlots = availabilityService.getAvailableSlots(dto.getEmployeeId(), dto.getServiceId(), dto.getAppointmentDateTime().toLocalDate());
         if(!availableSlots.contains(dto.getAppointmentDateTime().toLocalTime())){
-            throw new ScheduleOverlapException("Slot not available");
+            // El hueco no está en la lista: averiguamos si el motivo es un solape,
+            // un bloqueo, un turno insuficiente o solo un inicio desalineado con
+            // el paso de huecos. Así el cliente recibe un mensaje útil.
+            rejectUnavailableSlot(offer.employee(), offer.serviceOffering(), dto.getAppointmentDateTime());
         }
 
         // Además de estar en la lista de huecos, el intervalo completo debe caber
@@ -240,7 +243,8 @@ public class AppointmentService {
                                            LocalDateTime start) {
         LocalDateTime end = start.plusMinutes(serviceOffering.getDuration());
         if (end.toLocalDate().isAfter(start.toLocalDate())) {
-            throw new ScheduleOverlapException("Slot not available");
+            throw new ScheduleOverlapException(
+                    "Appointment time is outside the professional's schedule");
         }
 
         LocalTime startTime = start.toLocalTime();
@@ -251,7 +255,8 @@ public class AppointmentService {
                 .anyMatch(schedule -> !startTime.isBefore(schedule.getStartTime())
                         && !endTime.isAfter(schedule.getEndTime()));
         if (!withinSchedule) {
-            throw new ScheduleOverlapException("Slot not available");
+            throw new ScheduleOverlapException(
+                    "Appointment time is outside the professional's schedule");
         }
 
         LocalDateTime startOfDay = start.toLocalDate().atStartOfDay();
@@ -267,14 +272,27 @@ public class AppointmentService {
                     return start.isBefore(appointmentEnd) && appointmentStart.isBefore(end);
                 });
         if (overlaps) {
-            throw new ScheduleOverlapException("Slot not available");
+            throw new ScheduleOverlapException(
+                    "Slot already occupied by another appointment");
         }
 
         if (!timeOffRepository
                 .findByEmployeeAndStartDatetimeLessThanAndEndDatetimeGreaterThan(employee, end, start)
                 .isEmpty()) {
-            throw new ScheduleOverlapException("Slot not available");
+            throw new ScheduleOverlapException("Slot blocked by the business");
         }
+    }
+
+    /**
+     * Se llama solo cuando el inicio no está en la lista de huecos. Si el
+     * intervalo incumple turno, solape o bloqueo, lanza el mensaje concreto;
+     * si todo lo anterior es válido, el único motivo posible es que el inicio
+     * no coincide con el paso de huecos del negocio. No se escribe nada.
+     */
+    private void rejectUnavailableSlot(Employee employee, ServiceOffering serviceOffering,
+                                       LocalDateTime start) {
+        validateRequestedInterval(employee, serviceOffering, start);
+        throw new ScheduleOverlapException("Start time does not match an available slot");
     }
 
     private void publishAppointmentEmail(String to, String subject, String body){

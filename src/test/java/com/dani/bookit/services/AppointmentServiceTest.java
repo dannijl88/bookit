@@ -125,11 +125,18 @@ public class AppointmentServiceTest {
         when(userRepository.findById(10L)).thenReturn(Optional.of(client));
         when(serviceOfferingRepository.findById(3L)).thenReturn(Optional.of(serviceOffering));
         when(employeeRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(employee));
+        when(employeeScheduleRepository.findByEmployeeAndDayOfWeek(employee, SLOT.getDayOfWeek()))
+                .thenReturn(List.of(schedule(employee, 9, 12)));
+        when(repository.findByEmployeeAndAppointmentDatetimeBetween(any(), any(), any())).thenReturn(List.of());
+        when(timeOffRepository.findByEmployeeAndStartDatetimeLessThanAndEndDatetimeGreaterThan(any(), any(), any()))
+                .thenReturn(List.of());
         when(availabilityService.getAvailableSlots(2L, 3L, SLOT.toLocalDate())).thenReturn(List.of());
 
         assertThatThrownBy(() -> appointmentService.create(dto, 10L))
-                .isInstanceOf(ScheduleOverlapException.class);
+                .isInstanceOf(ScheduleOverlapException.class)
+                .hasMessage("Start time does not match an available slot");
 
+        verify(availabilityService).getAvailableSlots(2L, 3L, SLOT.toLocalDate());
         verify(repository, never()).save(any());
 
     }
@@ -161,7 +168,7 @@ public class AppointmentServiceTest {
 
         assertThatThrownBy(() -> appointmentService.create(dto, 10L))
                 .isInstanceOf(ScheduleOverlapException.class)
-                .hasMessage("Slot not available");
+                .hasMessage("Slot already occupied by another appointment");
 
         // La lista de huecos sí se consultó (y contenía las 10:30): el rechazo
         // viene de la validación del intervalo real, no de un hueco ausente.
@@ -196,7 +203,8 @@ public class AppointmentServiceTest {
                 .thenReturn(List.of(start.toLocalTime()));
 
         assertThatThrownBy(() -> appointmentService.create(dto, 10L))
-                .isInstanceOf(ScheduleOverlapException.class);
+                .isInstanceOf(ScheduleOverlapException.class)
+                .hasMessage("Appointment time is outside the professional's schedule");
 
         verify(repository, never()).save(any());
     }
@@ -224,7 +232,8 @@ public class AppointmentServiceTest {
                 .thenReturn(List.of(start.toLocalTime()));
 
         assertThatThrownBy(() -> appointmentService.create(dto, 10L))
-                .isInstanceOf(ScheduleOverlapException.class);
+                .isInstanceOf(ScheduleOverlapException.class)
+                .hasMessage("Slot blocked by the business");
 
         verify(repository, never()).save(any());
     }
@@ -607,7 +616,7 @@ public class AppointmentServiceTest {
 
         assertThatThrownBy(() -> appointmentService.createManual(1L, manualDto(second, null), 1L))
                 .isInstanceOf(ScheduleOverlapException.class)
-                .hasMessage("Slot not available");
+                .hasMessage("Slot already occupied by another appointment");
 
         verify(repository, never()).save(any());
     }

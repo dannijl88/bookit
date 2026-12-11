@@ -24,6 +24,25 @@ const EMPTY = {
   slotStepMinutes: '30',
 }
 
+const DETAIL_FIELDS = ['name', 'address', 'phone', 'openingHours', 'slotStepMinutes']
+
+function detailsFromBusiness(business) {
+  return {
+    name: business?.name || '',
+    address: business?.address || '',
+    phone: business?.phone || '',
+    openingHours: business?.openingHours || '',
+    slotStepMinutes:
+      business?.slotStepMinutes == null ? 'auto' : String(business.slotStepMinutes),
+  }
+}
+
+function sameDetails(left, right) {
+  return DETAIL_FIELDS.every(
+    (field) => String(left[field] ?? '').trim() === String(right[field] ?? '').trim(),
+  )
+}
+
 /**
  * Alta y resumen de la ficha del negocio.
  *
@@ -48,6 +67,13 @@ function BusinessSummary({ business, onUpdated }) {
   const [savingSlug, setSavingSlug] = useState(false)
   const [qrDataUrl, setQrDataUrl] = useState('')
 
+  const [details, setDetails] = useState(() => detailsFromBusiness(business))
+  const [initialDetails, setInitialDetails] = useState(() => detailsFromBusiness(business))
+  const [editingDetails, setEditingDetails] = useState(false)
+  const [detailErrors, setDetailErrors] = useState({})
+  const [detailError, setDetailError] = useState(null)
+  const [savingDetails, setSavingDetails] = useState(false)
+
   const publicPath = business.slug
     ? `/negocio/${business.slug}`
     : `/businesses/${business.id}`
@@ -57,6 +83,13 @@ function BusinessSummary({ business, onUpdated }) {
   useEffect(() => {
     setSlug(business.slug || '')
   }, [business.slug])
+
+  // Tras guardar o al cambiar de negocio, el formulario parte del dato vigente.
+  useEffect(() => {
+    const next = detailsFromBusiness(business)
+    setInitialDetails(next)
+    setDetails(next)
+  }, [business])
 
   // QR generado en el propio navegador: no se envía el enlace a terceros.
   useEffect(() => {
@@ -79,6 +112,70 @@ function BusinessSummary({ business, onUpdated }) {
       toast.success('Enlace copiado al portapapeles.')
     } catch {
       toast.error('No hemos podido copiar el enlace.')
+    }
+  }
+
+  const detailsDirty = !sameDetails(details, initialDetails)
+
+  const updateDetail = (field) => (event) => {
+    setDetails((current) => ({ ...current, [field]: event.target.value }))
+    setDetailErrors((current) => ({ ...current, [field]: undefined }))
+  }
+
+  const startEditingDetails = () => {
+    setDetails(initialDetails)
+    setDetailErrors({})
+    setDetailError(null)
+    setEditingDetails(true)
+  }
+
+  const cancelEditingDetails = () => {
+    setDetails(initialDetails)
+    setDetailErrors({})
+    setDetailError(null)
+    setEditingDetails(false)
+  }
+
+  const validateDetails = () => {
+    const next = {}
+    if (!details.name.trim()) next.name = 'Escribe el nombre del negocio.'
+    if (!details.address.trim()) next.address = 'Escribe la dirección.'
+    if (!details.phone.trim()) next.phone = 'Escribe un teléfono de contacto.'
+    if (!details.openingHours.trim()) {
+      next.openingHours = 'Indica el horario (ej. 09:00-18:00).'
+    }
+    setDetailErrors(next)
+    return Object.keys(next).length === 0
+  }
+
+  const handleDetailsSubmit = async (event) => {
+    event.preventDefault()
+    setDetailError(null)
+    if (!validateDetails()) return
+
+    setSavingDetails(true)
+    try {
+      const updated = await businessApi.updateBusiness(business.id, {
+        name: details.name.trim(),
+        address: details.address.trim(),
+        phone: details.phone.trim(),
+        openingHours: details.openingHours.trim(),
+        // La categoría no se edita aquí, pero el PATCH la exige: enviamos la actual.
+        category: business.category,
+        slotStepMinutes:
+          details.slotStepMinutes === 'auto' ? null : Number(details.slotStepMinutes),
+        // Sin slug: renombrar no cambia el enlace público.
+      })
+      const next = detailsFromBusiness(updated)
+      setInitialDetails(next)
+      setDetails(next)
+      setEditingDetails(false)
+      toast.success('Datos del negocio guardados.')
+      onUpdated?.()
+    } catch (error) {
+      setDetailError(extractApiError(error, 'No hemos podido guardar los datos del negocio.'))
+    } finally {
+      setSavingDetails(false)
     }
   }
 
@@ -139,15 +236,121 @@ function BusinessSummary({ business, onUpdated }) {
         </div>
       </div>
 
-      <dl className="grid gap-5 p-6 sm:grid-cols-2">
-        <Detail label="Dirección" value={business.address} />
-        <Detail label="Teléfono" value={business.phone} />
-        <Detail label="Horario de apertura" value={business.openingHours} />
-        {business.slotStepMinutes != null && (
-          <Detail label="Paso de la agenda" value={`${business.slotStepMinutes} min`} />
-        )}
-        <Detail label="Propietario" value={business.ownerName} />
-      </dl>
+      {editingDetails ? (
+        <form
+          onSubmit={handleDetailsSubmit}
+          noValidate
+          className="space-y-4 border-t border-slate-100 p-6"
+        >
+          <div>
+            <h3 className="text-sm font-bold text-slate-900">Editar datos del negocio</h3>
+            <p className="mt-1 text-sm text-slate-500">
+              La categoría se mantiene y el enlace público no cambia al renombrar el negocio.
+            </p>
+          </div>
+
+          {detailError && <Alert tone="error">{detailError}</Alert>}
+
+          <Input
+            label="Nombre del negocio"
+            value={details.name}
+            onChange={updateDetail('name')}
+            error={detailErrors.name}
+            placeholder="Studio Bella"
+            required
+          />
+
+          <Input
+            label="Dirección"
+            value={details.address}
+            onChange={updateDetail('address')}
+            error={detailErrors.address}
+            placeholder="Calle Mayor 12, Madrid"
+            required
+          />
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Input
+              label="Teléfono"
+              type="tel"
+              value={details.phone}
+              onChange={updateDetail('phone')}
+              error={detailErrors.phone}
+              placeholder="910 000 000"
+              required
+            />
+            <Input
+              label="Horario de apertura"
+              value={details.openingHours}
+              onChange={updateDetail('openingHours')}
+              error={detailErrors.openingHours}
+              placeholder="09:00-18:00"
+              required
+            />
+          </div>
+
+          <Select
+            label="Paso de la agenda"
+            value={details.slotStepMinutes}
+            onChange={updateDetail('slotStepMinutes')}
+            hint="Automático usa la duración del servicio. También puedes fijar 15 o 30 minutos."
+          >
+            <option value="auto">Automático (según el servicio)</option>
+            <option value="15">15 minutos</option>
+            <option value="30">30 minutos</option>
+            {!['auto', '15', '30'].includes(details.slotStepMinutes) && (
+              <option value={details.slotStepMinutes}>
+                {details.slotStepMinutes} minutos (actual)
+              </option>
+            )}
+          </Select>
+
+          <p className="text-xs text-slate-500">
+            Categoría: <strong className="text-slate-700">{business.category}</strong>. No se
+            puede cambiar desde aquí.
+          </p>
+
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={cancelEditingDetails}
+              disabled={savingDetails}
+            >
+              Cancelar
+            </Button>
+            <Button type="submit" loading={savingDetails} disabled={!detailsDirty}>
+              Guardar cambios
+            </Button>
+          </div>
+        </form>
+      ) : (
+        <div className="border-t border-slate-100 p-6">
+          <dl className="grid gap-5 sm:grid-cols-2">
+            <Detail label="Dirección" value={business.address} />
+            <Detail label="Teléfono" value={business.phone} />
+            <Detail label="Horario de apertura" value={business.openingHours} />
+            <Detail
+              label="Paso de la agenda"
+              value={
+                business.slotStepMinutes != null
+                  ? `${business.slotStepMinutes} min`
+                  : 'Automático (según el servicio)'
+              }
+            />
+            <Detail label="Propietario" value={business.ownerName} />
+          </dl>
+
+          <div className="mt-5 flex flex-wrap items-center gap-3">
+            <Button variant="secondary" onClick={startEditingDetails}>
+              Editar datos
+            </Button>
+            <p className="text-xs text-slate-500">
+              El nombre y el enlace público son independientes: cambiar el nombre no rompe el QR.
+            </p>
+          </div>
+        </div>
+      )}
 
       <div className="border-t border-slate-100 p-6">
         <div className="flex flex-wrap items-start justify-between gap-6">
@@ -227,7 +430,7 @@ function BusinessSummary({ business, onUpdated }) {
         </Link>
         <span className="text-sm text-slate-400">·</span>
         <span className="text-xs text-slate-500">
-          Los datos generales siguen siendo de solo lectura.
+          Los cambios en los datos no alteran el enlace público ni las citas existentes.
         </span>
       </div>
     </Card>

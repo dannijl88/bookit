@@ -268,6 +268,29 @@ public class BusinessServiceTest {
     }
 
     @Test
+    void update_savesEditableFields_andAllowsAutomaticSlotStep(){
+
+        Business business = business(1L);
+        business.setSlug("enlace-original");
+        business.setSlotStepMinutes(30);
+        when(repository.findById(1L)).thenReturn(Optional.of(business));
+
+        BusinessRequestDto dto = new BusinessRequestDto(
+                "Nuevo nombre", "Calle Nueva 3", "910111222", "Peluquería",
+                "10:00-19:00", null, null);
+
+        BusinessResponseDto result = businessService.update(dto, 1L, 1L);
+
+        assertThat(result.getName()).isEqualTo("Nuevo nombre");
+        assertThat(result.getAddress()).isEqualTo("Calle Nueva 3");
+        assertThat(result.getPhone()).isEqualTo("910111222");
+        assertThat(result.getOpeningHours()).isEqualTo("10:00-19:00");
+        assertThat(result.getSlotStepMinutes()).isNull();
+        assertThat(result.getSlug()).isEqualTo("enlace-original");
+        verify(repository).save(business);
+    }
+
+    @Test
     void findBySlug_returnsBusiness_whenItIsActive(){
 
         Business business = business(1L);
