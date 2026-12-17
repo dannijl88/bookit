@@ -17,8 +17,6 @@ export const CATEGORIES = [
   { value: 'Manicura y pedicura', emoji: '💅', tint: 'from-fuchsia-100 to-purple-100', emojiClass: 'text-fuchsia-500' },
   { value: 'Depilación', emoji: '🪒', tint: 'from-amber-100 to-yellow-100', emojiClass: 'text-amber-600' },
   { value: 'Fisioterapia', emoji: '🏃', tint: 'from-lime-100 to-emerald-100', emojiClass: 'text-lime-600' },
-  { value: 'Tatuajes y piercing', emoji: '🖋️', tint: 'from-zinc-200 to-stone-100', emojiClass: 'text-zinc-600' },
-  { value: 'Pods', emoji: '🎧', tint: 'from-violet-100 to-purple-100', emojiClass: 'text-violet-600' },
 ]
 
 /** Índice por valor normalizado para resolver metadata de una categoría. */

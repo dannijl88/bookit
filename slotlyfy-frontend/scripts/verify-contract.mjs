@@ -246,11 +246,11 @@ await check('listBusinesses devuelve una Page normalizada', async () => {
   assert.equal(result.first, true)
 })
 
-await check('listAllBusinesses barre las 10 categorías y deduplica', async () => {
+await check('listAllBusinesses barre las 8 categorías y deduplica', async () => {
   const before = recorded.length
   const result = await businessApi.listAllBusinesses({ page: 0, size: 10 })
-  assert.equal(recorded.length - before, 10, 'una petición por categoría')
-  assert.equal(result.content.length, 1, 'deduplica el mismo negocio 10 veces')
+  assert.equal(recorded.length - before, 8, 'una petición por categoría')
+  assert.equal(result.content.length, 1, 'deduplica el mismo negocio 8 veces')
 })
 
 await check('getBusiness pide una sola ficha por id (sin barrer el catálogo)', async () => {

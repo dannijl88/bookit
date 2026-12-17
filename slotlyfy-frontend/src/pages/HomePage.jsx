@@ -74,7 +74,7 @@ export default function HomePage() {
           Explora por categoría
         </h2>
         <p className="mt-2 text-sm text-slate-500">
-          Diez categorías para cubrir todo lo que te cuidas.
+          Encuentra el servicio que necesitas.
         </p>
 
         <div className="mt-7 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
