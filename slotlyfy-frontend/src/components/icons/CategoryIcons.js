@@ -31,16 +31,61 @@ function SvgIcon({ className, strokeWidth = 1.75, children, ...props }) {
   )
 }
 
-/** Frasco de esmalte de uñas para Manicura y pedicura. */
-export function NailPolishIcon(props) {
+/** Flor de loto para Spa. */
+export function LotusIcon(props) {
   return createElement(
     SvgIcon,
     props,
-    createElement('rect', { x: 9.5, y: 2.5, width: 5, height: 6, rx: 1 }),
-    createElement('rect', { x: 7, y: 8.5, width: 10, height: 12.5, rx: 2.5 }),
     createElement('path', {
-      d: 'M8.5 13.5c1.2-.8 2.3-.8 3.5 0s2.3.8 3.5 0',
+      d: 'M12 4c1.7 1.8 2.6 3.8 2.6 5.8 0 1.8-1.1 3.2-2.6 4.1-1.5-.9-2.6-2.3-2.6-4.1C9.4 7.8 10.3 5.8 12 4Z',
     }),
+    createElement('path', {
+      d: 'M6.2 8.3c1.8.2 3.2.9 4.2 2 1 1.1 1.5 2.4 1.6 4-1.7-.2-3.1-.8-4.2-1.9-1.1-1.1-1.7-2.5-1.6-4.1Z',
+    }),
+    createElement('path', {
+      d: 'M17.8 8.3c-1.8.2-3.2.9-4.2 2-1 1.1-1.5 2.4-1.6 4 1.7-.2 3.1-.8 4.2-1.9 1.1-1.1 1.7-2.5 1.6-4.1Z',
+    }),
+    createElement('path', {
+      d: 'M3.5 13.6c1.8 0 3.3.5 4.5 1.4 1 .8 1.8 1.9 2.4 3.2-1.8.1-3.4-.3-4.6-1.2-1.2-.9-2-2-2.3-3.4Z',
+    }),
+    createElement('path', {
+      d: 'M20.5 13.6c-1.8 0-3.3.5-4.5 1.4-1 .8-1.8 1.9-2.4 3.2 1.8.1 3.4-.3 4.6-1.2 1.2-.9 2-2 2.3-3.4Z',
+    }),
+    createElement('path', {
+      d: 'M6.5 19.5c1.7.8 3.5 1.2 5.5 1.2s3.8-.4 5.5-1.2',
+    }),
+  )
+}
+
+/** Mano con uñas pintadas para Manicura y pedicura. */
+export function ManicureIcon(props) {
+  return createElement(
+    SvgIcon,
+    props,
+    createElement('path', { d: 'M7 12V6.5a1.5 1.5 0 0 1 3 0V10' }),
+    createElement('path', { d: 'M10 10V4.5a1.5 1.5 0 0 1 3 0V10' }),
+    createElement('path', { d: 'M13 10V5.5a1.5 1.5 0 0 1 3 0V11' }),
+    createElement('path', {
+      d: 'M16 11V8a1.5 1.5 0 0 1 3 0v5a8 8 0 0 1-8 8h-1.5c-2 0-3.5-.8-4.8-2.2l-3-3a1.6 1.6 0 0 1 2.3-2.3L7 16',
+    }),
+    createElement('path', { d: 'M7.9 5.7h1.2' }),
+    createElement('path', { d: 'M10.9 3.7h1.2' }),
+    createElement('path', { d: 'M13.9 4.7h1.2' }),
+    createElement('path', { d: 'M16.9 7.7h1.2' }),
+  )
+}
+
+/** Poste de barbero para Barbería. */
+export function BarberPoleIcon(props) {
+  return createElement(
+    SvgIcon,
+    props,
+    createElement('path', { d: 'M9 5h6v14H9z' }),
+    createElement('path', { d: 'M8 3h8' }),
+    createElement('path', { d: 'M8 21h8' }),
+    createElement('path', { d: 'M9 6.5l6 3.5' }),
+    createElement('path', { d: 'M9 11l6 3.5' }),
+    createElement('path', { d: 'M9 15.5l6 3.5' }),
   )
 }
 
