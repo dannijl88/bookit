@@ -1,43 +1,36 @@
-import {
-  Brush,
-  Feather,
-  Hand,
-  HandHeart,
-  HeartPulse,
-  Laser,
-  MirrorRound,
-} from 'lucide-react'
+import { Eye, Footprints, PerfumeBottle } from 'lucide-react'
 import {
   IconBath,
   IconBone,
-  IconBottle,
-  IconCurling,
-  IconFlower,
-  IconFootsteps,
-  IconLeaf,
+  IconBrush,
+  IconCandle,
+  IconCut,
+  IconDroplets,
+  IconHandFinger,
   IconMoustache,
-  IconPerfume,
   IconRazorElectric,
-  IconScissors,
-  IconSparkle,
-  IconSparkles,
   IconStretching,
   IconYoga,
 } from '@tabler/icons-react'
 import { CATEGORIES } from '../lib/domain'
 
+const REVIEW_CATEGORIES = [
+  'Barbería',
+  'Spa',
+  'Estética',
+  'Manicura y pedicura',
+  'Fisioterapia',
+]
+
 const ACTUAL = {
-  Peluquería: { name: 'Scissors', library: 'lucide-react' },
-  Barbería: { name: 'IconRazor', library: '@tabler/icons-react' },
-  Spa: { name: 'Flower2', library: 'lucide-react' },
-  Estética: { name: 'Sparkles', library: 'lucide-react' },
-  Masajes: { name: 'IconMassage', library: '@tabler/icons-react' },
-  'Manicura y pedicura': { name: 'NailPolishIcon', library: 'SVG propio' },
-  Depilación: { name: 'SmoothLegIcon', library: 'SVG propio' },
-  Fisioterapia: { name: 'IconPhysiotherapist', library: '@tabler/icons-react' },
+  Barbería: { name: 'BarberPoleIcon', library: 'SVG propio' },
+  Spa: { name: 'LotusIcon', library: 'SVG propio' },
+  Estética: { name: 'MirrorRound', library: 'lucide-react' },
+  'Manicura y pedicura': { name: 'ManicureIcon', library: 'SVG propio' },
+  Fisioterapia: { name: 'IconStretching2', library: '@tabler/icons-react' },
 }
 
-function WaxSpatulaIcon(props) {
+function NailPolishBottleIcon(props) {
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
@@ -52,53 +45,38 @@ function WaxSpatulaIcon(props) {
       aria-hidden="true"
       {...props}
     >
-      <path d="M4 20l9-9" />
-      <path d="M12.5 11.5l3.6-3.6a1.8 1.8 0 0 1 2.5 0l.5.5a1.8 1.8 0 0 1 0 2.5L15.5 14.5l-3-3Z" />
-      <path d="M18.5 15.5c.9 1 1.4 1.8 1.4 2.5a1.4 1.4 0 0 1-2.8 0c0-.7.5-1.5 1.4-2.5Z" />
-      <path d="M6 4l.5 1.3L7.8 5.8l-1.3.5L6 7.6l-.5-1.3-1.3-.5 1.3-.5z" />
+      <rect x="10" y="2.5" width="4" height="7.5" rx="1.5" />
+      <path d="M9.5 10h5" />
+      <rect x="7.5" y="10" width="9" height="10.5" rx="2" />
+      <path d="M10 14.5c1-.6 2.3-.6 3.3 0" />
     </svg>
   )
 }
 
 const CANDIDATES = {
-  Peluquería: [
-    { name: 'IconScissors', library: '@tabler/icons-react', Icon: IconScissors },
-    { name: 'IconCurling', library: '@tabler/icons-react', Icon: IconCurling },
-    { name: 'MirrorRound', library: 'lucide-react', Icon: MirrorRound },
-  ],
   Barbería: [
     { name: 'IconRazorElectric', library: '@tabler/icons-react', Icon: IconRazorElectric },
     { name: 'IconMoustache', library: '@tabler/icons-react', Icon: IconMoustache },
-    { name: 'Brush', library: 'lucide-react', Icon: Brush },
+    { name: 'IconCut', library: '@tabler/icons-react', Icon: IconCut },
   ],
   Spa: [
-    { name: 'IconFlower', library: '@tabler/icons-react', Icon: IconFlower },
+    { name: 'IconCandle', library: '@tabler/icons-react', Icon: IconCandle },
+    { name: 'IconDroplets', library: '@tabler/icons-react', Icon: IconDroplets },
     { name: 'IconBath', library: '@tabler/icons-react', Icon: IconBath },
-    { name: 'IconLeaf', library: '@tabler/icons-react', Icon: IconLeaf },
   ],
   Estética: [
-    { name: 'IconSparkles', library: '@tabler/icons-react', Icon: IconSparkles },
-    { name: 'IconSparkle', library: '@tabler/icons-react', Icon: IconSparkle },
-    { name: 'IconPerfume', library: '@tabler/icons-react', Icon: IconPerfume },
-  ],
-  Masajes: [
-    { name: 'HandHeart', library: 'lucide-react', Icon: HandHeart },
-    { name: 'IconStretching', library: '@tabler/icons-react', Icon: IconStretching },
-    { name: 'IconYoga', library: '@tabler/icons-react', Icon: IconYoga },
+    { name: 'Eye', library: 'lucide-react', Icon: Eye },
+    { name: 'IconBrush', library: '@tabler/icons-react', Icon: IconBrush },
+    { name: 'PerfumeBottle', library: 'lucide-react', Icon: PerfumeBottle },
   ],
   'Manicura y pedicura': [
-    { name: 'Hand', library: 'lucide-react', Icon: Hand },
-    { name: 'IconFootsteps', library: '@tabler/icons-react', Icon: IconFootsteps },
-    { name: 'IconBottle', library: '@tabler/icons-react', Icon: IconBottle },
-  ],
-  Depilación: [
-    { name: 'Laser', library: 'lucide-react', Icon: Laser },
-    { name: 'Feather', library: 'lucide-react', Icon: Feather },
-    { name: 'WaxSpatulaIcon', library: 'SVG propio', Icon: WaxSpatulaIcon },
+    { name: 'NailPolishBottleIcon', library: 'SVG propio', Icon: NailPolishBottleIcon },
+    { name: 'Footprints', library: 'lucide-react', Icon: Footprints },
+    { name: 'IconHandFinger', library: '@tabler/icons-react', Icon: IconHandFinger },
   ],
   Fisioterapia: [
     { name: 'IconStretching', library: '@tabler/icons-react', Icon: IconStretching },
-    { name: 'HeartPulse', library: 'lucide-react', Icon: HeartPulse },
+    { name: 'IconYoga', library: '@tabler/icons-react', Icon: IconYoga },
     { name: 'IconBone', library: '@tabler/icons-react', Icon: IconBone },
   ],
 }
@@ -135,6 +113,10 @@ function IconOption({ category, Icon, name, library, isActual = false }) {
 }
 
 export default function IconosPruebaPage() {
+  const categories = CATEGORIES.filter((category) =>
+    REVIEW_CATEGORIES.includes(category.value),
+  )
+
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
       <header>
@@ -144,13 +126,14 @@ export default function IconosPruebaPage() {
         </h1>
         <p className="mt-2 max-w-2xl text-sm text-slate-500">
           Compara el icono actual (definitivo mientras no elijas otro) con tres
-          candidatos por categoría. Esta página no está enlazada desde ningún
-          sitio de la app.
+          candidatos nuevos para las cinco categorías en revisión. Peluquería,
+          Masajes y Depilación se mantienen. Esta página no está enlazada desde
+          ningún sitio de la app.
         </p>
       </header>
 
       <div className="mt-8 space-y-6">
-        {CATEGORIES.map((category) => {
+        {categories.map((category) => {
           const actual = ACTUAL[category.value]
           return (
             <section
