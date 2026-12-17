@@ -1,14 +1,10 @@
+import { Flower2, Scissors, Sparkles, Tag } from 'lucide-react'
 import {
-  Brush,
-  Feather,
-  Flower2,
-  Hand,
-  HandHeart,
-  HeartPulse,
-  Scissors,
-  Sparkles,
-  Tag,
-} from 'lucide-react'
+  IconMassage,
+  IconPhysiotherapist,
+  IconRazor,
+} from '@tabler/icons-react'
+import { NailPolishIcon, SmoothLegIcon } from '../components/icons/CategoryIcons.js'
 
 /**
  * Categorías del marketplace.
@@ -22,13 +18,13 @@ import {
  */
 export const CATEGORIES = [
   { value: 'Peluquería', Icon: Scissors, tint: 'from-rose-100 to-orange-100', iconClass: 'text-rose-500' },
-  { value: 'Barbería', Icon: Brush, tint: 'from-slate-200 to-slate-100', iconClass: 'text-slate-700' },
+  { value: 'Barbería', Icon: IconRazor, tint: 'from-slate-200 to-slate-100', iconClass: 'text-slate-700' },
   { value: 'Spa', Icon: Flower2, tint: 'from-teal-100 to-emerald-100', iconClass: 'text-teal-600' },
   { value: 'Estética', Icon: Sparkles, tint: 'from-pink-100 to-fuchsia-100', iconClass: 'text-pink-500' },
-  { value: 'Masajes', Icon: HandHeart, tint: 'from-sky-100 to-indigo-100', iconClass: 'text-sky-600' },
-  { value: 'Manicura y pedicura', Icon: Hand, tint: 'from-fuchsia-100 to-purple-100', iconClass: 'text-fuchsia-500' },
-  { value: 'Depilación', Icon: Feather, tint: 'from-amber-100 to-yellow-100', iconClass: 'text-amber-600' },
-  { value: 'Fisioterapia', Icon: HeartPulse, tint: 'from-lime-100 to-emerald-100', iconClass: 'text-lime-600' },
+  { value: 'Masajes', Icon: IconMassage, tint: 'from-sky-100 to-indigo-100', iconClass: 'text-sky-600' },
+  { value: 'Manicura y pedicura', Icon: NailPolishIcon, tint: 'from-fuchsia-100 to-purple-100', iconClass: 'text-fuchsia-500' },
+  { value: 'Depilación', Icon: SmoothLegIcon, tint: 'from-amber-100 to-yellow-100', iconClass: 'text-amber-600' },
+  { value: 'Fisioterapia', Icon: IconPhysiotherapist, tint: 'from-lime-100 to-emerald-100', iconClass: 'text-lime-600' },
 ]
 
 /** Índice por valor normalizado para resolver metadata de una categoría. */
