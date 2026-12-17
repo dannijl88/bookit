@@ -38,9 +38,12 @@ export function StatusBadge({ status, className = '' }) {
 
 export function CategoryBadge({ category, className = '' }) {
   const meta = getCategoryMeta(category)
+  const Icon = meta?.Icon
   return (
     <Badge className={`bg-slate-100 text-slate-700 ring-slate-500/15 ${className}`}>
-      <span aria-hidden="true">{meta?.emoji}</span>
+      {Icon && (
+        <Icon className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+      )}
       {category}
     </Badge>
   )

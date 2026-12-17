@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react'
 import { appointmentApi, businessApi } from '../../api'
 import useAsync from '../../hooks/useAsync'
 import { useToast } from '../../hooks/useToast'
@@ -283,7 +284,7 @@ export default function OwnerAgendaPage() {
               onClick={() => move(view === 'day' ? -1 : -7)}
               aria-label={view === 'day' ? 'Día anterior' : 'Semana anterior'}
             >
-              ←
+              <ChevronLeft className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
             </Button>
             <Button variant="secondary" size="sm" onClick={goToday}>
               Hoy
@@ -294,7 +295,7 @@ export default function OwnerAgendaPage() {
               onClick={() => move(view === 'day' ? 1 : 7)}
               aria-label={view === 'day' ? 'Día siguiente' : 'Semana siguiente'}
             >
-              →
+              <ChevronRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
             </Button>
           </div>
 
@@ -359,7 +360,7 @@ export default function OwnerAgendaPage() {
 
       {listState === 'empty' && (
         <EmptyState
-          icon="🗓️"
+          icon={CalendarDays}
           title={employeeFilter ? 'Sin actividad para este profesional' : 'Sin citas ni bloqueos'}
           description="Prueba con otro día, cambia de semana o crea una cita manual."
           action={

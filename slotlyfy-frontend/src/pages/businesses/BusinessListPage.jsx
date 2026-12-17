@@ -1,5 +1,6 @@
 import { useCallback, useMemo } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
+import { LayoutGrid, Search, Store } from 'lucide-react'
 import { businessApi } from '../../api'
 import { CATEGORIES } from '../../lib/domain'
 import { DEFAULT_PAGE_SIZE } from '../../lib/constants'
@@ -8,7 +9,6 @@ import { Card } from '../../components/ui/Card'
 import { Alert, EmptyState, Skeleton } from '../../components/ui/Feedback'
 import Pagination from '../../components/ui/Pagination'
 import Button, { buttonClasses } from '../../components/ui/Button'
-import { Link } from 'react-router-dom'
 import BusinessCard from './BusinessCard'
 
 /**
@@ -64,8 +64,19 @@ export default function BusinessListPage() {
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 lg:py-12">
       <header className="mb-7">
-        <p className="text-sm font-semibold text-brand-700">
-          {activeCategory ? `${activeCategory.emoji} ${activeCategory.value}` : 'Todo el catálogo'}
+        <p className="flex items-center gap-1.5 text-sm font-semibold text-brand-700">
+          {activeCategory ? (
+            <>
+              <activeCategory.Icon
+                className="h-4 w-4"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+              {activeCategory.value}
+            </>
+          ) : (
+            'Todo el catálogo'
+          )}
         </p>
         <h1 className="mt-1.5 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
           Encuentra tu próximo servicio
@@ -84,7 +95,7 @@ export default function BusinessListPage() {
             active={!category}
             onClick={() => updateParams({ category: '', page: 0 })}
             label="Todos"
-            emoji="✨"
+            icon={LayoutGrid}
           />
           {CATEGORIES.map((item) => (
             <CategoryChip
@@ -92,7 +103,7 @@ export default function BusinessListPage() {
               active={category === item.value}
               onClick={() => updateParams({ category: item.value, page: 0 })}
               label={item.value}
-              emoji={item.emoji}
+              icon={item.Icon}
             />
           ))}
         </div>
@@ -129,7 +140,7 @@ export default function BusinessListPage() {
 
       {!loading && !errorMessage && businesses.length === 0 && (
         <EmptyState
-          icon={activeCategory ? '🔍' : '🏪'}
+          icon={activeCategory ? Search : Store}
           title={activeCategory ? `Aún no hay negocios de ${activeCategory.value.toLowerCase()}` : 'Todavía no hay negocios'}
           description={
             activeCategory
@@ -171,7 +182,7 @@ export default function BusinessListPage() {
   )
 }
 
-function CategoryChip({ active, label, emoji, onClick }) {
+function CategoryChip({ active, label, icon: Icon, onClick }) {
   return (
     <button
       type="button"
@@ -183,7 +194,7 @@ function CategoryChip({ active, label, emoji, onClick }) {
           : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50'
       }`}
     >
-      <span aria-hidden="true">{emoji}</span>
+      <Icon className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
       {label}
     </button>
   )

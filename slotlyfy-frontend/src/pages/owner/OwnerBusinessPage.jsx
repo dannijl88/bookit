@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { ArrowRight } from 'lucide-react'
 import QRCode from 'qrcode'
 import { businessApi } from '../../api'
 import { useAuth } from '../../auth/AuthContext'
@@ -224,9 +225,13 @@ function BusinessSummary({ business, onUpdated }) {
     <Card className="overflow-hidden">
       <div className={`bg-gradient-to-br ${meta?.tint} px-6 py-7`}>
         <div className="flex items-start gap-4">
-          <span className="text-4xl" aria-hidden="true">
-            {meta?.emoji}
-          </span>
+          {meta?.Icon && (
+            <meta.Icon
+              className={`h-10 w-10 shrink-0 ${meta.iconClass}`}
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
+          )}
           <div className="min-w-0">
             <h2 className="text-xl font-extrabold tracking-tight text-slate-900">
               {business.name}
@@ -424,9 +429,10 @@ function BusinessSummary({ business, onUpdated }) {
       <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 bg-slate-50/70 px-6 py-4">
         <Link
           to={publicPath}
-          className="text-sm font-semibold text-brand-700 hover:text-brand-800"
+          className="inline-flex items-center gap-1 text-sm font-semibold text-brand-700 hover:text-brand-800"
         >
-          Ver la ficha pública →
+          Ver la ficha pública
+          <ArrowRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
         </Link>
         <span className="text-sm text-slate-400">·</span>
         <span className="text-xs text-slate-500">
@@ -557,7 +563,7 @@ function CreateBusinessForm({ onCreated }) {
           >
             {CATEGORIES.map((category) => (
               <option key={category.value} value={category.value}>
-                {category.emoji} {category.value}
+                {category.value}
               </option>
             ))}
           </Select>

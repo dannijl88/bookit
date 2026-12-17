@@ -1,3 +1,15 @@
+import {
+  Brush,
+  Feather,
+  Flower2,
+  Hand,
+  HandHeart,
+  HeartPulse,
+  Scissors,
+  Sparkles,
+  Tag,
+} from 'lucide-react'
+
 /**
  * Categorías del marketplace.
  *
@@ -9,14 +21,14 @@
  * Si añades una categoría aquí, aparecerá en ambos sitios.
  */
 export const CATEGORIES = [
-  { value: 'Peluquería', emoji: '✂️', tint: 'from-rose-100 to-orange-100', emojiClass: 'text-rose-500' },
-  { value: 'Barbería', emoji: '💈', tint: 'from-slate-200 to-slate-100', emojiClass: 'text-slate-700' },
-  { value: 'Spa', emoji: '🧖', tint: 'from-teal-100 to-emerald-100', emojiClass: 'text-teal-600' },
-  { value: 'Estética', emoji: '✨', tint: 'from-pink-100 to-fuchsia-100', emojiClass: 'text-pink-500' },
-  { value: 'Masajes', emoji: '💆', tint: 'from-sky-100 to-indigo-100', emojiClass: 'text-sky-600' },
-  { value: 'Manicura y pedicura', emoji: '💅', tint: 'from-fuchsia-100 to-purple-100', emojiClass: 'text-fuchsia-500' },
-  { value: 'Depilación', emoji: '🪒', tint: 'from-amber-100 to-yellow-100', emojiClass: 'text-amber-600' },
-  { value: 'Fisioterapia', emoji: '🏃', tint: 'from-lime-100 to-emerald-100', emojiClass: 'text-lime-600' },
+  { value: 'Peluquería', Icon: Scissors, tint: 'from-rose-100 to-orange-100', iconClass: 'text-rose-500' },
+  { value: 'Barbería', Icon: Brush, tint: 'from-slate-200 to-slate-100', iconClass: 'text-slate-700' },
+  { value: 'Spa', Icon: Flower2, tint: 'from-teal-100 to-emerald-100', iconClass: 'text-teal-600' },
+  { value: 'Estética', Icon: Sparkles, tint: 'from-pink-100 to-fuchsia-100', iconClass: 'text-pink-500' },
+  { value: 'Masajes', Icon: HandHeart, tint: 'from-sky-100 to-indigo-100', iconClass: 'text-sky-600' },
+  { value: 'Manicura y pedicura', Icon: Hand, tint: 'from-fuchsia-100 to-purple-100', iconClass: 'text-fuchsia-500' },
+  { value: 'Depilación', Icon: Feather, tint: 'from-amber-100 to-yellow-100', iconClass: 'text-amber-600' },
+  { value: 'Fisioterapia', Icon: HeartPulse, tint: 'from-lime-100 to-emerald-100', iconClass: 'text-lime-600' },
 ]
 
 /** Índice por valor normalizado para resolver metadata de una categoría. */
@@ -29,9 +41,9 @@ export function getCategoryMeta(category) {
   return (
     CATEGORY_INDEX.get(String(category).trim().toLowerCase()) || {
       value: category,
-      emoji: '🏷️',
+      Icon: Tag,
       tint: 'from-slate-100 to-slate-50',
-      emojiClass: 'text-slate-500',
+      iconClass: 'text-slate-500',
     }
   )
 }

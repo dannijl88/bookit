@@ -1,3 +1,4 @@
+import { Inbox } from 'lucide-react'
 import { Spinner } from './Button'
 
 const ALERT_TONES = {
@@ -76,14 +77,16 @@ export function PageLoader({ label = 'Cargando…' }) {
   )
 }
 
-export function EmptyState({ icon = '📭', title, description, action, className = '' }) {
+export function EmptyState({ icon: Icon = Inbox, title, description, action, className = '' }) {
   return (
     <div
       className={`flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center ${className}`}
     >
-      <span className="mb-3 text-3xl" aria-hidden="true">
-        {icon}
-      </span>
+      <Icon
+        className="mb-3 h-8 w-8 text-slate-400"
+        strokeWidth={1.75}
+        aria-hidden="true"
+      />
       <h3 className="text-base font-semibold text-slate-900">{title}</h3>
       {description && (
         <p className="mt-1.5 max-w-sm text-sm text-slate-500">{description}</p>
