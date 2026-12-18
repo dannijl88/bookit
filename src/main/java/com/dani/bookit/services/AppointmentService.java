@@ -57,7 +57,8 @@ public class AppointmentService {
     public AppointmentResponseDto create(AppointmentRequestDto dto, Long userId){
 
         if(!dto.getAppointmentDateTime().isAfter(LocalDateTime.now(clock))){
-            throw new InvalidAppointmentDateTimeException("Appointment date must be in the future");
+            throw new InvalidAppointmentDateTimeException("APPOINTMENT_DATE_IN_PAST",
+                    "Appointment date must be in the future");
         }
 
         User user = userRepository.findById(userId).orElseThrow(() -> new ResourceNotFoundException("User not found with id:" + userId));
@@ -103,21 +104,23 @@ public class AppointmentService {
         Business business = businessRepository.findById(businessId).orElseThrow(() ->
                 new ResourceNotFoundException("Business not found with id: " + businessId));
         if(!business.getOwner().getId().equals(userId)){
-            throw new AccessDeniedCustomException("You don't have permission");
+            throw new AccessDeniedCustomException("ACCESS_DENIED", "You don't have permission");
         }
 
         LocalDateTime start = dto.getAppointmentDateTime();
         if(!start.isAfter(LocalDateTime.now(clock))){
-            throw new InvalidAppointmentDateTimeException("Appointment date must be in the future");
+            throw new InvalidAppointmentDateTimeException("APPOINTMENT_DATE_IN_PAST",
+                    "Appointment date must be in the future");
         }
         if(start.getMinute() % 5 != 0 || start.getSecond() != 0 || start.getNano() != 0){
-            throw new InvalidAppointmentDateTimeException(
+            throw new InvalidAppointmentDateTimeException("APPOINTMENT_TIME_NOT_ALIGNED",
                     "Appointment time must be a multiple of 5 minutes");
         }
 
         BookingOffer offer = lockAndValidateOffer(dto.getEmployeeId(), dto.getServiceId());
         if(!offer.employee().getBusiness().getId().equals(businessId)){
-            throw new ResourceNotFoundException("Employee not found with id: " + dto.getEmployeeId());
+            throw new ResourceNotFoundException("EMPLOYEE_NOT_FOUND",
+                    "Employee not found with id: " + dto.getEmployeeId());
         }
 
         validateRequestedInterval(offer.employee(), offer.serviceOffering(), start);
@@ -143,12 +146,12 @@ public class AppointmentService {
         Appointment appointment = repository.findById(appointmentId).orElseThrow(() ->
                 new ResourceNotFoundException("Appointment not found with id: " + appointmentId));
         if (!appointment.getEmployee().getBusiness().getOwner().getId().equals(userId)){
-            throw new AccessDeniedCustomException("You don't have permission");
+            throw new AccessDeniedCustomException("ACCESS_DENIED", "You don't have permission");
         }
         Status currentStatus = appointment.getStatus();
         if (currentStatus != dto.getStatus()
                 && !ALLOWED_TRANSITIONS.getOrDefault(currentStatus, Set.of()).contains(dto.getStatus())) {
-            throw new InvalidAppointmentStatusException(
+            throw new InvalidAppointmentStatusException("INVALID_STATUS_TRANSITION",
                     "Invalid status transition from " + currentStatus + " to " + dto.getStatus());
         }
         appointment.setStatus(dto.getStatus());
@@ -174,10 +177,11 @@ public class AppointmentService {
         // Una cita de invitado no tiene cliente: el endpoint de cancelacion es
         // solo para clientes registrados, asi que se deniega sin lanzar NPE.
         if(appointment.getClient() == null || !appointment.getClient().getId().equals(userId)){
-            throw new AccessDeniedCustomException("You don't have permission");
+            throw new AccessDeniedCustomException("ACCESS_DENIED", "You don't have permission");
         }
         if(appointment.getStatus() == Status.COMPLETED){
-            throw new InvalidAppointmentStatusException("Completed appointments cannot be cancelled");
+            throw new InvalidAppointmentStatusException("APPOINTMENT_COMPLETED_CANNOT_CANCEL",
+                    "Completed appointments cannot be cancelled");
         }
         appointment.setStatus(Status.CANCELLED);
         repository.save(appointment);
@@ -191,7 +195,7 @@ public class AppointmentService {
         Business business = businessRepository.findById(businessId).orElseThrow(() ->
                 new ResourceNotFoundException("Business not found with id: " + businessId));
         if(!business.getOwner().getId().equals(userId)){
-            throw new AccessDeniedCustomException("You don't have permission");
+            throw new AccessDeniedCustomException("ACCESS_DENIED", "You don't have permission");
         }
 
         // El propietario si necesita el telefono/email para contactar al cliente
@@ -208,20 +212,21 @@ public class AppointmentService {
      */
     private BookingOffer lockAndValidateOffer(Long employeeId, Long serviceId){
         ServiceOffering serviceOffering = serviceOfferingRepository.findById(serviceId).orElseThrow(() ->
-                new ResourceNotFoundException("Service offering not found with id:" + serviceId));
+                new ResourceNotFoundException("SERVICE_NOT_FOUND", "Service offering not found with id:" + serviceId));
         Employee employee = employeeRepository.findByIdForUpdate(employeeId).orElseThrow(() ->
-                new ResourceNotFoundException("Employee not found with id:" + employeeId));
+                new ResourceNotFoundException("EMPLOYEE_NOT_FOUND", "Employee not found with id:" + employeeId));
         if(!Boolean.TRUE.equals(employee.getActive())){
-            throw new ResourceNotFoundException("Employee is not active with id: " + employeeId);
+            throw new ResourceNotFoundException("EMPLOYEE_INACTIVE", "Employee is not active with id: " + employeeId);
         }
         if(!Boolean.TRUE.equals(serviceOffering.getActive())){
-            throw new ResourceNotFoundException("Service offering is not active with id: " + serviceId);
+            throw new ResourceNotFoundException("SERVICE_INACTIVE", "Service offering is not active with id: " + serviceId);
         }
         if(!Boolean.TRUE.equals(employee.getBusiness().getActive())){
-            throw new ResourceNotFoundException("Business is not active with id: " + employee.getBusiness().getId());
+            throw new ResourceNotFoundException("BUSINESS_INACTIVE", "Business is not active with id: " + employee.getBusiness().getId());
         }
         if(!serviceOffering.getBusiness().getId().equals(employee.getBusiness().getId())){
-            throw new ResourceNotFoundException("The service does not belong to the same business as the employee");
+            throw new ResourceNotFoundException("SERVICE_BUSINESS_MISMATCH",
+                    "The service does not belong to the same business as the employee");
         }
         return new BookingOffer(employee, serviceOffering);
     }
@@ -243,7 +248,7 @@ public class AppointmentService {
                                            LocalDateTime start) {
         LocalDateTime end = start.plusMinutes(serviceOffering.getDuration());
         if (end.toLocalDate().isAfter(start.toLocalDate())) {
-            throw new ScheduleOverlapException(
+            throw new ScheduleOverlapException("APPOINTMENT_OUTSIDE_SCHEDULE",
                     "Appointment time is outside the professional's schedule");
         }
 
@@ -255,7 +260,7 @@ public class AppointmentService {
                 .anyMatch(schedule -> !startTime.isBefore(schedule.getStartTime())
                         && !endTime.isAfter(schedule.getEndTime()));
         if (!withinSchedule) {
-            throw new ScheduleOverlapException(
+            throw new ScheduleOverlapException("APPOINTMENT_OUTSIDE_SCHEDULE",
                     "Appointment time is outside the professional's schedule");
         }
 
@@ -272,14 +277,14 @@ public class AppointmentService {
                     return start.isBefore(appointmentEnd) && appointmentStart.isBefore(end);
                 });
         if (overlaps) {
-            throw new ScheduleOverlapException(
+            throw new ScheduleOverlapException("APPOINTMENT_SLOT_OCCUPIED",
                     "Slot already occupied by another appointment");
         }
 
         if (!timeOffRepository
                 .findByEmployeeAndStartDatetimeLessThanAndEndDatetimeGreaterThan(employee, end, start)
                 .isEmpty()) {
-            throw new ScheduleOverlapException("Slot blocked by the business");
+            throw new ScheduleOverlapException("APPOINTMENT_SLOT_BLOCKED", "Slot blocked by the business");
         }
     }
 
@@ -292,7 +297,8 @@ public class AppointmentService {
     private void rejectUnavailableSlot(Employee employee, ServiceOffering serviceOffering,
                                        LocalDateTime start) {
         validateRequestedInterval(employee, serviceOffering, start);
-        throw new ScheduleOverlapException("Start time does not match an available slot");
+        throw new ScheduleOverlapException("APPOINTMENT_SLOT_NOT_ALIGNED",
+                "Start time does not match an available slot");
     }
 
     private void publishAppointmentEmail(String to, String subject, String body){

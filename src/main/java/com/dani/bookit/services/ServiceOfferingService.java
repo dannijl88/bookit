@@ -28,7 +28,7 @@ public class ServiceOfferingService {
         Business business = businessRepository.findById(businessId).orElseThrow(() ->
                 new ResourceNotFoundException("Business not found with id: " + businessId));
         if(!business.getOwner().getId().equals(userId)){
-            throw new AccessDeniedCustomException("You don't have permission");
+            throw new AccessDeniedCustomException("ACCESS_DENIED", "You don't have permission");
         }
         ServiceOffering newServiceOffering = ServiceOfferingMapper.toEntity(dto, business);
         repository.save(newServiceOffering);
@@ -51,7 +51,7 @@ public class ServiceOfferingService {
         ServiceOffering serviceOffering = repository.findById(serviceOfferingId).orElseThrow(() ->
                 new ResourceNotFoundException("Service not found with id: " + serviceOfferingId));
         if(!serviceOffering.getBusiness().getOwner().getId().equals(userId)){
-            throw new AccessDeniedCustomException("You don't have permission");
+            throw new AccessDeniedCustomException("ACCESS_DENIED", "You don't have permission");
         }
         serviceOffering.setName(dto.getName());
         serviceOffering.setDescription(dto.getDescription());
@@ -66,7 +66,7 @@ public class ServiceOfferingService {
         ServiceOffering serviceOffering = repository.findById(serviceOfferingId).orElseThrow(() ->
                 new ResourceNotFoundException("Service not found with id: " + serviceOfferingId));
         if(!serviceOffering.getBusiness().getOwner().getId().equals(userId)){
-            throw new AccessDeniedCustomException("You don't have permission");
+            throw new AccessDeniedCustomException("ACCESS_DENIED", "You don't have permission");
         }
         serviceOffering.setActive(true);
         repository.save(serviceOffering);
@@ -78,7 +78,7 @@ public class ServiceOfferingService {
         ServiceOffering serviceOffering = repository.findById(serviceOfferingId).orElseThrow(() ->
                 new ResourceNotFoundException("Service not found with id: " + serviceOfferingId));
         if(!serviceOffering.getBusiness().getOwner().getId().equals(userId)){
-            throw new AccessDeniedCustomException("You don't have permission");
+            throw new AccessDeniedCustomException("ACCESS_DENIED", "You don't have permission");
         }
         serviceOffering.setActive(false);
         repository.save(serviceOffering);

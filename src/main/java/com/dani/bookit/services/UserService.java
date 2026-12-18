@@ -25,12 +25,12 @@ public class UserService {
     public UserResponseDto register(UserRequestDto dto){
 
         if (repository.existsByEmail(dto.getEmail())){
-            throw new ResourceAlreadyInUseException("Email already in use");
+            throw new ResourceAlreadyInUseException("EMAIL_IN_USE", "Email already in use");
         }
         Role role = dto.getRole() == null ? Role.CLIENT : dto.getRole();
 
         if (role != Role.CLIENT && role != Role.BUSINESS_OWNER) {
-            throw new AccessDeniedCustomException("Role not allowed for registration");
+            throw new AccessDeniedCustomException("ROLE_NOT_ALLOWED", "Role not allowed for registration");
         }
         User newUser = UserMapper.toEntity(dto);
         newUser.setPassword(passwordEncoder.encode(newUser.getPassword()));

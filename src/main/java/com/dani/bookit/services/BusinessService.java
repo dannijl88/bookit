@@ -111,7 +111,7 @@ public class BusinessService {
 
         Business business = repository.findById(businessId).orElseThrow(() -> new ResourceNotFoundException("Business not found with id: " + businessId));
         if(!business.getOwner().getId().equals(userId)){
-            throw new AccessDeniedCustomException("You don't have permission");
+            throw new AccessDeniedCustomException("ACCESS_DENIED", "You don't have permission");
         }
         business.setName(dto.getName());
         business.setPhone(dto.getPhone());
@@ -134,7 +134,7 @@ public class BusinessService {
 
          Business business = repository.findById(businessId).orElseThrow(() -> new ResourceNotFoundException("Business not found with id: " + businessId));
          if(!business.getOwner().getId().equals(userId)){
-             throw new AccessDeniedCustomException("You don't have permission");
+             throw new AccessDeniedCustomException("ACCESS_DENIED", "You don't have permission");
          }
          business.setActive(true);
          repository.save(business);
@@ -148,7 +148,7 @@ public class BusinessService {
 
         Business business = repository.findById(businessId).orElseThrow(() -> new ResourceNotFoundException("Business not found with id: " + businessId));
         if(!business.getOwner().getId().equals(userId)){
-            throw new AccessDeniedCustomException("You don't have permission");
+            throw new AccessDeniedCustomException("ACCESS_DENIED", "You don't have permission");
         }
         business.setActive(false);
         List<Employee> employees = employeeRepository.findByBusiness(business);
@@ -190,17 +190,17 @@ public class BusinessService {
     private String validateExplicitSlug(String raw, Long currentBusinessId) {
         String slug = raw == null ? "" : raw.trim().toLowerCase(Locale.ROOT);
         if (slug.length() > MAX_SLUG_LENGTH || !SLUG_PATTERN.matcher(slug).matches()) {
-            throw new InvalidSlugException(
+            throw new InvalidSlugException("INVALID_SLUG",
                     "Slug must contain only lowercase letters, numbers and single hyphens");
         }
         if (RESERVED_SLUGS.contains(slug)) {
-            throw new InvalidSlugException("Slug is reserved: " + slug);
+            throw new InvalidSlugException("SLUG_RESERVED", "Slug is reserved: " + slug);
         }
         boolean taken = currentBusinessId == null
                 ? repository.existsBySlug(slug)
                 : repository.existsBySlugAndIdNot(slug, currentBusinessId);
         if (taken) {
-            throw new ResourceAlreadyInUseException("Slug already in use: " + slug);
+            throw new ResourceAlreadyInUseException("SLUG_IN_USE", "Slug already in use: " + slug);
         }
         return slug;
     }
