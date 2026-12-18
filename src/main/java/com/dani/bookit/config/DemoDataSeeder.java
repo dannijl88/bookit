@@ -54,10 +54,10 @@ public class DemoDataSeeder implements ApplicationRunner {
         User client = userRepository.save(new User(null, "Cliente Demo", CLIENT_EMAIL,
                 passwordEncoder.encode(DEMO_PASSWORD), "600333444", Role.CLIENT));
 
-        // slot_step_minutes = null: los datos de demo conservan el comportamiento
-        // anterior (huecos cada duración del servicio).
+        // La migración V8 deja slot_step_minutes como NOT NULL (15 por defecto),
+        // así que el seed debe indicar explícitamente el intervalo.
         Business business = businessRepository.save(new Business(null, "Peluquería Demo",
-                "Calle Mayor 1, Madrid", "910000000", "Peluquería", "09:00-20:00", null, true, owner,
+                "Calle Mayor 1, Madrid", "910000000", "Peluquería", "09:00-20:00", 15, true, owner,
                 "peluqueria-demo"));
 
         Employee ana = employeeRepository.save(new Employee(null, "Ana", true, business, null));
