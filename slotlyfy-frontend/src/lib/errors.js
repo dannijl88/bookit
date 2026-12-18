@@ -34,15 +34,26 @@ const CODE_MESSAGES = {
   SCHEDULE_OVERLAP: 'Ese tramo se solapa con un horario que ya existe.',
   INVALID_SCHEDULE_RANGE: 'La hora de fin debe ser posterior a la hora de inicio.',
   INVALID_BUSINESS_SETTINGS: 'Revisa los ajustes de la agenda: hay un valor no permitido.',
+  INVALID_SLOT_STEP:
+    'El intervalo de inicio debe ser de 5, 10, 15, 20, 30 o 60 minutos.',
+  INVALID_APPOINTMENT_MARGIN:
+    'El margen entre citas debe ser de 0, 5, 10, 15 o 30 minutos.',
   INVALID_SERVICE_DURATION: 'La duración debe ser de al menos 5 minutos y en múltiplos de 5.',
   INVALID_SLUG: 'Usa solo minúsculas, números y guiones simples en el enlace.',
   SLUG_RESERVED: 'Ese enlace está reservado. Elige otro.',
   SLUG_IN_USE: 'Ese enlace ya está en uso. Elige otro.',
   INVALID_AGENDA_RANGE: 'El rango de fechas de la agenda no es válido.',
   AGENDA_RANGE_TOO_LONG: 'La agenda admite como máximo 14 días de un vistazo.',
+  INVALID_APPOINTMENT_DATETIME: 'La fecha u hora de la cita no es válida.',
+  INVALID_APPOINTMENT_STATUS: 'El estado de la cita no es válido.',
   VALIDATION_ERROR: 'Hay algún dato del formulario que no es válido. Revísalo.',
   MALFORMED_REQUEST: 'No hemos podido leer los datos enviados. Inténtalo de nuevo.',
+  MISSING_PARAMETER: 'Faltan datos obligatorios para completar la operación.',
+  INVALID_PARAMETER: 'Algún dato de la solicitud no tiene un formato válido.',
+  NOT_FOUND: 'No hemos encontrado lo que buscabas.',
+  RESOURCE_CONFLICT: 'Ese recurso ya existe o entra en conflicto con otro.',
   DATA_INTEGRITY_VIOLATION: 'Ese cambio entra en conflicto con datos que ya existen.',
+  INTERNAL_ERROR: 'Error interno del servidor. Vuelve a intentarlo en unos segundos.',
 }
 
 const FRIENDLY_MESSAGES = {
