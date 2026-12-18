@@ -65,6 +65,19 @@ public class BusinessServiceTest {
     }
 
     @Test
+    void findByOwner_exposesConfiguredBusinessTimeZone(){
+        Business business = business(1L);
+        User owner = business.getOwner();
+        when(userRepository.findById(1L)).thenReturn(Optional.of(owner));
+        when(repository.findByOwner(owner)).thenReturn(List.of(business));
+
+        List<BusinessResponseDto> result = businessService.findByOwner(1L);
+
+        assertThat(result).hasSize(1);
+        assertThat(result.get(0).getTimeZone()).isEqualTo("Europe/Madrid");
+    }
+
+    @Test
     void deactivate_deactivatesBusinessEmployeesAndServices(){
 
         Business business = business(1L);

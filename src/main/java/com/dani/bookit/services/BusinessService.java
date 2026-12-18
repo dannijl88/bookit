@@ -69,7 +69,8 @@ public class BusinessService {
     @Transactional(readOnly = true)
      @Cacheable(value = "businesses", key = "#category + '-' + #pageable.pageNumber + '-' + #pageable.pageSize")
      public Page<BusinessResponseDto> findByCategory(String category, Pageable pageable){
-         return repository.findActiveByCategoryIgnoringAccents(category, pageable).map(BusinessMapper::toResponseDto);
+         return repository.findActiveByCategoryIgnoringAccents(category, pageable)
+                 .map(business -> BusinessMapper.toResponseDto(business, appZoneId));
      }
 
     @Transactional(readOnly = true)
@@ -77,7 +78,9 @@ public class BusinessService {
     public List<BusinessResponseDto> findByOwner(Long ownerId){
         User owner = userRepository.findById(ownerId).orElseThrow(() ->
                 new ResourceNotFoundException("User not found with id: " + ownerId));
-        return repository.findByOwner(owner).stream().map(BusinessMapper::toResponseDto).toList();
+        return repository.findByOwner(owner).stream()
+                .map(business -> BusinessMapper.toResponseDto(business, appZoneId))
+                .toList();
     }
 
     /**
