@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
+import { ArrowRight, Calendar, Search } from 'lucide-react'
 import { appointmentApi, businessApi } from '../../api'
 import useAsync from '../../hooks/useAsync'
 import { useToast } from '../../hooks/useToast'
@@ -132,15 +133,16 @@ export default function OwnerAppointmentsPage() {
 
       {listState === 'empty' && (
         <EmptyState
-          icon="📅"
+          icon={Calendar}
           title="Todavía no hay citas"
           description="Cuando un cliente reserve desde la ficha de tu negocio, aparecerá aquí."
           action={
             <Link
               to={`/businesses/${business.id}`}
-              className="text-sm font-semibold text-brand-700 hover:text-brand-800"
+              className="inline-flex items-center gap-1 text-sm font-semibold text-brand-700 hover:text-brand-800"
             >
-              Ver la ficha pública →
+              Ver la ficha pública
+              <ArrowRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
             </Link>
           }
         />
@@ -148,7 +150,7 @@ export default function OwnerAppointmentsPage() {
 
       {listState === 'data' && visible.length === 0 && (
         <EmptyState
-          icon="🔍"
+          icon={Search}
           title="Sin citas con ese estado en esta página"
           action={
             <Button variant="secondary" onClick={() => updateParams({ status: '', page: 0 })}>

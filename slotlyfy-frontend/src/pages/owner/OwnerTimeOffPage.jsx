@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { Palmtree } from 'lucide-react'
 import { appointmentApi, businessApi, ownerApi } from '../../api'
 import useAsync from '../../hooks/useAsync'
 import { useToast } from '../../hooks/useToast'
@@ -405,7 +406,7 @@ export default function OwnerTimeOffPage() {
 
         {listState === 'empty' && (
           <EmptyState
-            icon="🌴"
+            icon={Palmtree}
             title="Sin bloqueos"
             description="Este profesional tiene toda su disponibilidad abierta."
             className="mt-3"

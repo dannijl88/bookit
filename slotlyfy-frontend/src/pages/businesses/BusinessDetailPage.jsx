@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import { Clock, Scissors, Star, Store, Timer, Users } from 'lucide-react'
 import { businessApi, ownerApi } from '../../api'
 import useAsync from '../../hooks/useAsync'
 import { DAYS_OF_WEEK, getCategoryMeta } from '../../lib/domain'
@@ -75,7 +76,7 @@ export default function BusinessDetailPage() {
       return (
         <div className="mx-auto max-w-3xl px-4 py-16 sm:px-6">
           <EmptyState
-            icon="🏪"
+            icon={Store}
             title="No hemos encontrado este negocio"
             description="Puede que el enlace no sea correcto o que el negocio ya no esté disponible."
             action={
@@ -102,6 +103,7 @@ export default function BusinessDetailPage() {
   const business = businessQuery.data
 
   const meta = getCategoryMeta(business.category)
+  const CategoryIcon = meta?.Icon
   const serviceList = services.data || []
   const employeeList = employees.data || []
   const canBook = serviceList.length > 0 && employeeList.length > 0
@@ -119,17 +121,22 @@ export default function BusinessDetailPage() {
       <Card className="overflow-hidden">
         <div className={`relative bg-gradient-to-br ${meta?.tint} px-6 py-8 sm:px-8 sm:py-10`}>
           <div className="flex items-start gap-4">
-            <span className="text-5xl" aria-hidden="true">
-              {meta?.emoji}
-            </span>
+            {CategoryIcon && (
+              <CategoryIcon
+                className={`h-12 w-12 shrink-0 ${meta.iconClass}`}
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+            )}
             <div className="min-w-0">
               <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
                 {business.name}
               </h1>
               <div className="mt-2.5 flex flex-wrap items-center gap-2">
                 <CategoryBadge category={business.category} className="bg-white/85" />
-                <span className="inline-flex items-center gap-1 rounded-full bg-white/70 px-2.5 py-1 text-xs font-medium text-slate-600">
-                  <span aria-hidden="true">🕘</span> {business.openingHours}
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/70 px-2.5 py-1 text-xs font-medium text-slate-600">
+                  <Clock className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                  {business.openingHours}
                 </span>
               </div>
             </div>
@@ -248,7 +255,7 @@ function ServicesTab({ services, loading, errorMessage, onBook, canBook }) {
   if (services.length === 0) {
     return (
       <EmptyState
-        icon="💇"
+        icon={Scissors}
         title="Sin servicios publicados"
         description="Cuando el negocio añada sus servicios aparecerán aquí con su precio y duración."
       />
@@ -271,7 +278,8 @@ function ServicesTab({ services, loading, errorMessage, onBook, canBook }) {
 
           <div className="mt-5 flex items-center justify-between gap-3 border-t border-slate-100 pt-4">
             <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500">
-              <span aria-hidden="true">⏱</span> {formatDuration(service.duration)}
+              <Timer className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+              {formatDuration(service.duration)}
             </span>
             <Button size="sm" onClick={() => onBook(service.id)} disabled={!canBook}>
               Reservar
@@ -291,7 +299,7 @@ function TeamTab({ employees, schedules, firstEmployeeName, loading }) {
   if (employees.length === 0) {
     return (
       <EmptyState
-        icon="👥"
+        icon={Users}
         title="Sin profesionales"
         description="El negocio todavía no ha dado de alta a su equipo."
       />
@@ -374,7 +382,7 @@ function ReviewsTab({ businessId }) {
   if (reviews.length === 0) {
     return (
       <EmptyState
-        icon="⭐"
+        icon={Star}
         title="Todavía no hay reseñas"
         description="Las reseñas se pueden dejar cuando una cita pasa a estado Completada."
         action={

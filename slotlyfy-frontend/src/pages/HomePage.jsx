@@ -1,21 +1,22 @@
 import { Link } from 'react-router-dom'
+import { CalendarCheck, CalendarClock, Search } from 'lucide-react'
 import { CATEGORIES } from '../lib/domain'
 import { buttonClasses } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
 
 const STEPS = [
   {
-    emoji: '🔎',
+    Icon: Search,
     title: 'Encuentra tu negocio',
     text: 'Filtra por categoría y compara servicios, precios y reseñas.',
   },
   {
-    emoji: '🕒',
+    Icon: CalendarClock,
     title: 'Elige hora real',
     text: 'Vemos la disponibilidad real del equipo en el momento, sin llamadas ni esperas.',
   },
   {
-    emoji: '✅',
+    Icon: CalendarCheck,
     title: 'Reserva en un clic',
     text: 'Confirmas el servicio y el profesional. Después puedes cancelarlo o valorarlo.',
   },
@@ -74,7 +75,7 @@ export default function HomePage() {
           Explora por categoría
         </h2>
         <p className="mt-2 text-sm text-slate-500">
-          Diez categorías para cubrir todo lo que te cuidas.
+          Encuentra el servicio que necesitas.
         </p>
 
         <div className="mt-7 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
@@ -84,9 +85,11 @@ export default function HomePage() {
               to={`/businesses?categoria=${encodeURIComponent(category.value)}`}
               className="group flex flex-col items-center gap-2.5 rounded-2xl border border-slate-200 bg-white p-4 text-center shadow-card transition hover:-translate-y-0.5 hover:border-brand-200 hover:shadow-lift"
             >
-              <span className="text-2xl" aria-hidden="true">
-                {category.emoji}
-              </span>
+              <category.Icon
+                className={`h-7 w-7 ${category.iconClass}`}
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
               <span className="text-sm font-semibold text-slate-800 group-hover:text-brand-700">
                 {category.value}
               </span>
@@ -104,9 +107,11 @@ export default function HomePage() {
             {STEPS.map((step, index) => (
               <Card key={step.title} className="p-6">
                 <div className="flex items-center gap-3">
-                  <span className="text-3xl" aria-hidden="true">
-                    {step.emoji}
-                  </span>
+                  <step.Icon
+                    className="h-8 w-8 text-brand-600"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
                   <span className="flex h-6 w-6 items-center justify-center rounded-full bg-brand-100 text-xs font-bold text-brand-700">
                     {index + 1}
                   </span>

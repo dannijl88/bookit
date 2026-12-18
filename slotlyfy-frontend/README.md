@@ -154,8 +154,8 @@ Lo siguiente no son preferencias de diseño: son huecos del API que condicionan 
 
 | Hueco del backend | Cómo lo resuelve el frontend |
 | --- | --- |
-| `GET /api/businesses` exige `category` (sin valor por defecto → 400 si se omite) y sólo acepta coincidencia exacta ignorando mayúsculas | "Todos" pide la primera página de **las 10 categorías en paralelo** y pagina en cliente sobre la unión deduplicada. Con filtro, la paginación es la real del servidor. |
-| `category` es texto libre: no hay enum ni endpoint que las liste | `lib/domain.js` define las 10 categorías y es la **única fuente de verdad**: alimenta el filtro de clientes y el selector del alta de negocio, así que los valores siempre cuadran. |
+| `GET /api/businesses` exige `category` (sin valor por defecto → 400 si se omite) y sólo acepta coincidencia exacta ignorando mayúsculas | "Todos" pide la primera página de **las 8 categorías en paralelo** y pagina en cliente sobre la unión deduplicada. Con filtro, la paginación es la real del servidor. |
+| `category` es texto libre: no hay enum ni endpoint que las liste | `lib/domain.js` define las 8 categorías y es la **única fuente de verdad**: alimenta el filtro de clientes y el selector del alta de negocio, así que los valores siempre cuadran. |
 | No hay `GET /api/businesses/{id}` | La ficha se recupera del catálogo en memoria. |
 | "Mis negocios" expuesto como `GET /api/businesses/mine` (sólo `BUSINESS_OWNER`) | `OwnerContext` lo llama al entrar al panel; si el propietario tiene varios negocios, se elige con un selector y se recuerda el último en `localStorage`. |
 | Sesión no válida responde **401** (falta el token o ha caducado) y los **403** son falta de permisos | El interceptor cierra la sesión sólo ante un **401** (salvo en `POST /api/auth/login`, cuyas credenciales erróneas también son 401). Un **403** muestra "No tienes permiso para esta acción" **sin** expulsar al usuario. |

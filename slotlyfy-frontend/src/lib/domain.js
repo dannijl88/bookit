@@ -1,3 +1,12 @@
+import { MirrorRound, Scissors, Tag } from 'lucide-react'
+import { IconMassage, IconStretching2 } from '@tabler/icons-react'
+import {
+  BarberPoleIcon,
+  LotusIcon,
+  ManicureIcon,
+  SmoothLegIcon,
+} from '../components/icons/CategoryIcons.js'
+
 /**
  * Categorías del marketplace.
  *
@@ -9,16 +18,14 @@
  * Si añades una categoría aquí, aparecerá en ambos sitios.
  */
 export const CATEGORIES = [
-  { value: 'Peluquería', emoji: '✂️', tint: 'from-rose-100 to-orange-100', emojiClass: 'text-rose-500' },
-  { value: 'Barbería', emoji: '💈', tint: 'from-slate-200 to-slate-100', emojiClass: 'text-slate-700' },
-  { value: 'Spa', emoji: '🧖', tint: 'from-teal-100 to-emerald-100', emojiClass: 'text-teal-600' },
-  { value: 'Estética', emoji: '✨', tint: 'from-pink-100 to-fuchsia-100', emojiClass: 'text-pink-500' },
-  { value: 'Masajes', emoji: '💆', tint: 'from-sky-100 to-indigo-100', emojiClass: 'text-sky-600' },
-  { value: 'Manicura y pedicura', emoji: '💅', tint: 'from-fuchsia-100 to-purple-100', emojiClass: 'text-fuchsia-500' },
-  { value: 'Depilación', emoji: '🪒', tint: 'from-amber-100 to-yellow-100', emojiClass: 'text-amber-600' },
-  { value: 'Fisioterapia', emoji: '🏃', tint: 'from-lime-100 to-emerald-100', emojiClass: 'text-lime-600' },
-  { value: 'Tatuajes y piercing', emoji: '🖋️', tint: 'from-zinc-200 to-stone-100', emojiClass: 'text-zinc-600' },
-  { value: 'Pods', emoji: '🎧', tint: 'from-violet-100 to-purple-100', emojiClass: 'text-violet-600' },
+  { value: 'Peluquería', Icon: Scissors, tint: 'from-brand-50 to-brand-100', iconClass: 'text-brand-600' },
+  { value: 'Barbería', Icon: BarberPoleIcon, tint: 'from-brand-50 to-brand-100', iconClass: 'text-brand-600' },
+  { value: 'Spa', Icon: LotusIcon, tint: 'from-brand-50 to-brand-100', iconClass: 'text-brand-600' },
+  { value: 'Estética', Icon: MirrorRound, tint: 'from-brand-50 to-brand-100', iconClass: 'text-brand-600' },
+  { value: 'Masajes', Icon: IconMassage, tint: 'from-brand-50 to-brand-100', iconClass: 'text-brand-600' },
+  { value: 'Manicura y pedicura', Icon: ManicureIcon, tint: 'from-brand-50 to-brand-100', iconClass: 'text-brand-600' },
+  { value: 'Depilación', Icon: SmoothLegIcon, tint: 'from-brand-50 to-brand-100', iconClass: 'text-brand-600' },
+  { value: 'Fisioterapia', Icon: IconStretching2, tint: 'from-brand-50 to-brand-100', iconClass: 'text-brand-600' },
 ]
 
 /** Índice por valor normalizado para resolver metadata de una categoría. */
@@ -31,9 +38,9 @@ export function getCategoryMeta(category) {
   return (
     CATEGORY_INDEX.get(String(category).trim().toLowerCase()) || {
       value: category,
-      emoji: '🏷️',
+      Icon: Tag,
       tint: 'from-slate-100 to-slate-50',
-      emojiClass: 'text-slate-500',
+      iconClass: 'text-slate-500',
     }
   )
 }

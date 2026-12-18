@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { Check, Clock } from 'lucide-react'
 import { useAuth } from '../../auth/AuthContext'
 import { appointmentApi } from '../../api'
 import { useToast } from '../../hooks/useToast'
@@ -322,9 +323,11 @@ export default function BookingModal({
 
               {!slotsLoading && !slotsError && slots.length === 0 && (
                 <div className="rounded-2xl border border-dashed border-slate-300 px-5 py-10 text-center">
-                  <span className="mb-2 block text-2xl" aria-hidden="true">
-                    🕒
-                  </span>
+                  <Clock
+                    className="mx-auto mb-2 h-7 w-7 text-slate-400"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
                   <p className="text-sm font-semibold text-slate-800">
                     No hay horas libres para esta combinación
                   </p>
@@ -469,7 +472,11 @@ function Stepper({ current }) {
                     : 'bg-slate-100 text-slate-400'
               }`}
             >
-              {isDone ? '✓' : index + 1}
+              {isDone ? (
+                <Check className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              ) : (
+                index + 1
+              )}
             </span>
             <span
               className={`hidden text-xs font-semibold sm:block ${

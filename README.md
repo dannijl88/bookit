@@ -4,7 +4,7 @@ Backend de una plataforma SaaS de reservas multi-negocio (tipo Booksy), construi
 
 Proyecto personal construido para practicar y demostrar un nivel de backend más allá de un CRUD básico: seguridad real con JWT y control de acceso por rol/propiedad, un algoritmo de disponibilidad horaria calculado desde cero, caché con invalidación, y notificaciones por email.
 
-> ⚠️ Proyecto en desarrollo activo, pero **desplegado y funcional** para demostración (ver [Demo](#demo)). El backend corre en el plan gratuito de Render, que duerme el servicio tras un rato de inactividad, así que la primera petición puede tardar cerca de un minuto.
+> **Nota:** Proyecto en desarrollo activo, pero **desplegado y funcional** para demostración (ver [Demo](#demo)). El backend corre en el plan gratuito de Render, que duerme el servicio tras un rato de inactividad, así que la primera petición puede tardar cerca de un minuto.
 
 ---
 
@@ -44,9 +44,9 @@ Aplicación desplegada y funcionando:
 | Propietario de negocio | `owner@demo.com` | `demo1234` |
 | Cliente | `client@demo.com` | `demo1234` |
 
-> ⏳ **Arranque en frío:** el backend está en el plan gratuito de Render, que duerme el servicio tras unos 15 minutos sin tráfico. La primera petición después de ese tiempo puede tardar cerca de un minuto en responder. La web lanza una petición de calentamiento al cargar y muestra un aviso en el login si el backend está despertando; si aun así tarda, espera unos segundos y reinténtalo.
+> **Arranque en frío:** el backend está en el plan gratuito de Render, que duerme el servicio tras unos 15 minutos sin tráfico. La primera petición después de ese tiempo puede tardar cerca de un minuto en responder. La web lanza una petición de calentamiento al cargar y muestra un aviso en el login si el backend está despertando; si aun así tarda, espera unos segundos y reinténtalo.
 
-> 📧 **Correos:** las notificaciones se envían a un sandbox de Mailtrap, así que **no se mandan correos reales**.
+> **Correos:** las notificaciones se envían a un sandbox de Mailtrap, así que **no se mandan correos reales**.
 
 ## Qué hace la app
 

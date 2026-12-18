@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { CalendarClock, Star, Users } from 'lucide-react'
 import { useAuth } from '../../auth/AuthContext'
 import { extractApiError } from '../../lib/errors'
 import { homePathForRole } from '../../lib/domain'
@@ -139,13 +140,13 @@ export default function LoginPage() {
 
               <ul className="mt-7 space-y-3.5 text-sm">
                 {[
-                  ['📅', 'Disponibilidad real en tiempo real'],
-                  ['👥', 'Equipo con horarios semanales'],
-                  ['⭐', 'Reseñas de tus clientes'],
-                ].map(([emoji, text]) => (
+                  [CalendarClock, 'Disponibilidad real en tiempo real'],
+                  [Users, 'Equipo con horarios semanales'],
+                  [Star, 'Reseñas de tus clientes'],
+                ].map(([Icon, text]) => (
                   <li key={text} className="flex items-center gap-3">
                     <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/10 text-base ring-1 ring-inset ring-white/10">
-                      {emoji}
+                      <Icon className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                     </span>
                     <span className="text-brand-50">{text}</span>
                   </li>

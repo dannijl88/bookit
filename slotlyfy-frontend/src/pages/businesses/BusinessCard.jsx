@@ -5,6 +5,7 @@ import { buttonClasses } from '../../components/ui/Button'
 
 export default function BusinessCard({ business }) {
   const meta = getCategoryMeta(business.category)
+  const Icon = meta?.Icon
   const detailPath = business.slug ? `/negocio/${business.slug}` : `/businesses/${business.id}`
 
   return (
@@ -13,9 +14,13 @@ export default function BusinessCard({ business }) {
       <div
         className={`relative flex h-28 items-end bg-gradient-to-br ${meta?.tint} px-5 pb-4`}
       >
-        <span className="text-4xl" aria-hidden="true">
-          {meta?.emoji}
-        </span>
+        {Icon && (
+          <Icon
+            className={`h-10 w-10 ${meta.iconClass}`}
+            strokeWidth={1.75}
+            aria-hidden="true"
+          />
+        )}
         <span className="absolute top-4 right-4">
           <CategoryBadge category={business.category} className="bg-white/85" />
         </span>

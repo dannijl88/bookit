@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Scissors } from 'lucide-react'
 import { businessApi, ownerApi } from '../../api'
 import useAsync from '../../hooks/useAsync'
 import { useToast } from '../../hooks/useToast'
@@ -130,7 +131,7 @@ export default function OwnerServicesPage() {
         {listState === 'empty' && (
           <EmptyState
             className="mt-4"
-            icon="💇"
+            icon={Scissors}
             title="Todavía no tienes servicios"
             description="Añade al menos un servicio para que los clientes puedan reservar."
           />

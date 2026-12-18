@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
+import { CalendarDays, Search, Star } from 'lucide-react'
 import { appointmentApi } from '../../api'
 import useAsync from '../../hooks/useAsync'
 import { useToast } from '../../hooks/useToast'
@@ -122,7 +123,7 @@ export default function MyAppointmentsPage() {
 
       {listState === 'empty' && (
         <EmptyState
-          icon="🗓️"
+          icon={CalendarDays}
           title="Todavía no tienes citas"
           description="Explora los negocios y reserva tu primer servicio en menos de un minuto."
           action={
@@ -135,7 +136,7 @@ export default function MyAppointmentsPage() {
 
       {listState === 'data' && visible.length === 0 && (
         <EmptyState
-          icon="🔍"
+          icon={Search}
           title="No hay citas con ese estado en esta página"
           description="Prueba con otro estado o revisa la siguiente página."
           action={
@@ -225,7 +226,8 @@ function AppointmentCard({ appointment, cancelling, onCancel, onReview }) {
           )}
           {isCompleted && (
             <Button size="sm" onClick={onReview}>
-              ⭐ Valorar
+              <Star className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              Valorar
             </Button>
           )}
         </div>
