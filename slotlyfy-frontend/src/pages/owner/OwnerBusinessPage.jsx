@@ -22,10 +22,21 @@ const EMPTY = {
   phone: '',
   category: '',
   openingHours: '',
-  slotStepMinutes: '30',
+  slotStepMinutes: '15',
+  appointmentMarginMinutes: '0',
 }
 
-const DETAIL_FIELDS = ['name', 'address', 'phone', 'openingHours', 'slotStepMinutes']
+const DETAIL_FIELDS = [
+  'name',
+  'address',
+  'phone',
+  'openingHours',
+  'slotStepMinutes',
+  'appointmentMarginMinutes',
+]
+
+const SLOT_STEP_OPTIONS = ['5', '10', '15', '20', '30', '60']
+const MARGIN_OPTIONS = ['0', '5', '10', '15', '30']
 
 function detailsFromBusiness(business) {
   return {
@@ -33,8 +44,8 @@ function detailsFromBusiness(business) {
     address: business?.address || '',
     phone: business?.phone || '',
     openingHours: business?.openingHours || '',
-    slotStepMinutes:
-      business?.slotStepMinutes == null ? 'auto' : String(business.slotStepMinutes),
+    slotStepMinutes: String(business?.slotStepMinutes ?? 15),
+    appointmentMarginMinutes: String(business?.appointmentMarginMinutes ?? 0),
   }
 }
 
@@ -163,8 +174,13 @@ function BusinessSummary({ business, onUpdated }) {
         openingHours: details.openingHours.trim(),
         // La categoría no se edita aquí, pero el PATCH la exige: enviamos la actual.
         category: business.category,
+        // Si el intervalo no cambia, null conserva el valor guardado (también
+        // si es un valor legado que no está entre las opciones nuevas).
         slotStepMinutes:
-          details.slotStepMinutes === 'auto' ? null : Number(details.slotStepMinutes),
+          details.slotStepMinutes === initialDetails.slotStepMinutes
+            ? null
+            : Number(details.slotStepMinutes),
+        appointmentMarginMinutes: Number(details.appointmentMarginMinutes),
         // Sin slug: renombrar no cambia el enlace público.
       })
       const next = detailsFromBusiness(updated)
@@ -209,7 +225,9 @@ function BusinessSummary({ business, onUpdated }) {
         phone: business.phone,
         category: business.category,
         openingHours: business.openingHours,
-        slotStepMinutes: business.slotStepMinutes,
+        // null conserva el intervalo y el margen actuales (también valores legados).
+        slotStepMinutes: null,
+        appointmentMarginMinutes: null,
         slug: normalized,
       })
       toast.success('Enlace actualizado.')
@@ -295,20 +313,45 @@ function BusinessSummary({ business, onUpdated }) {
           </div>
 
           <Select
-            label="Paso de la agenda"
+            label="Intervalo de inicio de citas"
             value={details.slotStepMinutes}
             onChange={updateDetail('slotStepMinutes')}
-            hint="Automático usa la duración del servicio. También puedes fijar 15 o 30 minutos."
+            hint="Cada cuántos minutos pueden empezar las citas. Con 15 se ofrecen las 09:00, 09:15, 09:30… Por defecto, 15 minutos."
           >
-            <option value="auto">Automático (según el servicio)</option>
-            <option value="15">15 minutos</option>
-            <option value="30">30 minutos</option>
-            {!['auto', '15', '30'].includes(details.slotStepMinutes) && (
+            {SLOT_STEP_OPTIONS.map((value) => (
+              <option key={value} value={value}>
+                {value} minutos
+              </option>
+            ))}
+            {!SLOT_STEP_OPTIONS.includes(details.slotStepMinutes) && (
               <option value={details.slotStepMinutes}>
                 {details.slotStepMinutes} minutos (actual)
               </option>
             )}
           </Select>
+
+          <Select
+            label="Margen entre citas"
+            value={details.appointmentMarginMinutes}
+            onChange={updateDetail('appointmentMarginMinutes')}
+            hint="Minutos libres después de cada cita antes de que empiece la siguiente. Con 0, la próxima puede empezar justo al terminar. Por defecto, 0 minutos."
+          >
+            {MARGIN_OPTIONS.map((value) => (
+              <option key={value} value={value}>
+                {value === '0' ? 'Sin margen (0 min)' : `${value} minutos`}
+              </option>
+            ))}
+            {!MARGIN_OPTIONS.includes(details.appointmentMarginMinutes) && (
+              <option value={details.appointmentMarginMinutes}>
+                {details.appointmentMarginMinutes} minutos (actual)
+              </option>
+            )}
+          </Select>
+
+          <p className="text-xs leading-relaxed text-slate-500">
+            El intervalo decide cada cuánto pueden empezar las citas; el margen deja tiempo libre
+            entre una cita y la siguiente.
+          </p>
 
           <p className="text-xs text-slate-500">
             Categoría: <strong className="text-slate-700">{business.category}</strong>. No se
@@ -336,11 +379,15 @@ function BusinessSummary({ business, onUpdated }) {
             <Detail label="Teléfono" value={business.phone} />
             <Detail label="Horario de apertura" value={business.openingHours} />
             <Detail
-              label="Paso de la agenda"
+              label="Intervalo de inicio de citas"
+              value={`${business.slotStepMinutes ?? 15} min`}
+            />
+            <Detail
+              label="Margen entre citas"
               value={
-                business.slotStepMinutes != null
-                  ? `${business.slotStepMinutes} min`
-                  : 'Automático (según el servicio)'
+                business.appointmentMarginMinutes
+                  ? `${business.appointmentMarginMinutes} min`
+                  : 'Sin margen (0 min)'
               }
             />
             <Detail label="Propietario" value={business.ownerName} />
@@ -485,6 +532,7 @@ function CreateBusinessForm({ onCreated }) {
         category: form.category,
         openingHours: form.openingHours.trim(),
         slotStepMinutes: Number(form.slotStepMinutes),
+        appointmentMarginMinutes: Number(form.appointmentMarginMinutes),
       })
       toast.success('¡Negocio creado! Ya puedes añadir servicios y equipo.')
       setForm(EMPTY)
@@ -569,13 +617,29 @@ function CreateBusinessForm({ onCreated }) {
           </Select>
 
           <Select
-            label="Paso de la agenda"
+            label="Intervalo de inicio de citas"
             value={form.slotStepMinutes}
             onChange={update('slotStepMinutes')}
-            hint="Cada cuántos minutos se ofrecen huecos. 30 min es lo habitual."
+            hint="Cada cuántos minutos pueden empezar las citas. Con 15 se ofrecen las 09:00, 09:15, 09:30… Por defecto, 15 minutos."
           >
-            <option value="15">15 minutos</option>
-            <option value="30">30 minutos</option>
+            {SLOT_STEP_OPTIONS.map((value) => (
+              <option key={value} value={value}>
+                {value} minutos
+              </option>
+            ))}
+          </Select>
+
+          <Select
+            label="Margen entre citas"
+            value={form.appointmentMarginMinutes}
+            onChange={update('appointmentMarginMinutes')}
+            hint="Minutos libres después de cada cita antes de que empiece la siguiente. Con 0, la próxima puede empezar justo al terminar. Por defecto, 0 minutos."
+          >
+            {MARGIN_OPTIONS.map((value) => (
+              <option key={value} value={value}>
+                {value === '0' ? 'Sin margen (0 min)' : `${value} minutos`}
+              </option>
+            ))}
           </Select>
 
           <Button type="submit" loading={submitting} size="lg">
@@ -589,7 +653,7 @@ function CreateBusinessForm({ onCreated }) {
           <ul className="mt-1 list-disc space-y-1.5 pl-4">
             <li>El propietario se toma del token: no se puede suplantar.</li>
             <li>La cuenta debe tener el rol de propietario para crear la ficha.</li>
-            <li>El backend expone un PATCH, pero esta pantalla no edita todavía.</li>
+            <li>La categoría se mantiene al editar los datos del negocio.</li>
           </ul>
         </Alert>
 
