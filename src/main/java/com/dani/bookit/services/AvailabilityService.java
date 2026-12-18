@@ -129,11 +129,12 @@ public class AvailabilityService {
     }
 
     /**
-     * Duración real de una cita ya reservada. Más adelante la cita guardará su
-     * propia instantánea; de momento usa la duración viva del servicio.
+     * Duracion real de una cita ya reservada: usa la instantanea guardada al
+     * reservar (o la duracion viva del servicio en citas antiguas sin ella).
      */
     private int effectiveDuration(Appointment appointment) {
-        return appointment.getServiceOffering().getDuration();
+        Integer snapshot = appointment.getServiceDurationMinutes();
+        return snapshot != null ? snapshot : appointment.getServiceOffering().getDuration();
     }
 
 }

@@ -133,6 +133,7 @@ public class AppointmentService {
         appointment.setGuestName(dto.getGuestName().trim());
         appointment.setGuestPhone(dto.getGuestPhone());
         appointment.setGuestEmail(normalizeEmail(dto.getGuestEmail()));
+        AppointmentMapper.snapshotService(appointment, offer.serviceOffering());
         repository.save(appointment);
         // Solo se envia si hay email; publishStatusEmail usa getContactEmail().
         publishStatusEmail(appointment);
@@ -296,7 +297,8 @@ public class AppointmentService {
     }
 
     private int effectiveDuration(Appointment appointment) {
-        return appointment.getServiceOffering().getDuration();
+        Integer snapshot = appointment.getServiceDurationMinutes();
+        return snapshot != null ? snapshot : appointment.getServiceOffering().getDuration();
     }
 
     /**

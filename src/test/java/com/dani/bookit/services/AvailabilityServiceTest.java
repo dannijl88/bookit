@@ -253,6 +253,29 @@ public class AvailabilityServiceTest {
     }
 
     @Test
+    void appointmentUsesSnapshotDuration_whenServiceDurationWasEditedLater(){
+
+        EmployeeSchedule employeeSchedule = schedule(9, 12);
+        Business business = business(1L);
+        business.setSlotStepMinutes(30);
+        business.setAppointmentMarginMinutes(0);
+        Employee employee = employee(business);
+        // El servicio ahora dura 60, pero la cita reservada tenia instantanea de 30.
+        ServiceOffering serviceOffering = serviceOffering(business, 60);
+        LocalDate date = TODAY.plusDays(1);
+        Appointment appointment = appointment(date.atTime(10, 0), Status.CONFIRMED, serviceOffering);
+        appointment.setServiceDurationMinutes(30);
+
+        stub(date, employee, serviceOffering, List.of(employeeSchedule), List.of(appointment));
+
+        List<LocalTime> slots = availabilityService.getAvailableSlots(1L, 1L, date);
+
+        // La cita antigua termina a las 10:30, por lo que su hueco de 10:00
+        // queda libre y 10:30 puede empezar.
+        assertThat(slots).contains(LocalTime.of(10, 30));
+    }
+
+    @Test
     void excludesPastSlotsOfToday_usingBusinessClock(){
 
         EmployeeSchedule employeeSchedule = schedule(9, 13);

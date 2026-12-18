@@ -43,6 +43,8 @@ public class AppointmentResponseDto {
     private String serviceOfferingName;
     @Schema(description = "Duracion del servicio en minutos", example = "45")
     private Integer serviceOfferingDuration;
+    @Schema(description = "Precio del servicio en el momento de la cita", example = "25.0")
+    private Double serviceOfferingPrice;
     private Long employeeId;
     private String employeeName;
 

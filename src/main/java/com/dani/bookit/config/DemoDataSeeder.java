@@ -1,6 +1,7 @@
 package com.dani.bookit.config;
 
 import com.dani.bookit.entities.*;
+import com.dani.bookit.mappers.AppointmentMapper;
 import com.dani.bookit.repositories.*;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -77,11 +78,15 @@ public class DemoDataSeeder implements ApplicationRunner {
         serviceOfferingRepository.save(new ServiceOffering(null, "Peinado",
                 "Peinado para eventos", 20.0, 45, true, business));
 
-        appointmentRepository.save(new Appointment(null, LocalDate.now(clock).plusDays(1).atTime(10, 0),
-                null, Status.CONFIRMED, client, corte, ana, null, null, null, null));
-        Appointment past = appointmentRepository.save(new Appointment(null,
+        Appointment upcoming = new Appointment(null, LocalDate.now(clock).plusDays(1).atTime(10, 0),
+                null, Status.CONFIRMED, client, corte, ana, null, null, null, null);
+        AppointmentMapper.snapshotService(upcoming, corte);
+        appointmentRepository.save(upcoming);
+        Appointment past = new Appointment(null,
                 LocalDate.now(clock).minusDays(7).atTime(11, 0), null, Status.COMPLETED, client, tinte, luis,
-                null, null, null, null));
+                null, null, null, null);
+        AppointmentMapper.snapshotService(past, tinte);
+        past = appointmentRepository.save(past);
 
         reviewRepository.save(new Review(null, 5, "Todo perfecto, repetiré.", past));
 

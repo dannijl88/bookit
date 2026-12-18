@@ -43,11 +43,12 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
      */
     @Query(value = """
             select a.* from appointments a
-            join services s on s.id = a.service_id
+            left join services s on s.id = a.service_id
             where a.employee_id = :employeeId
               and a.status <> 'CANCELLED'
               and a.appointment_datetime < :end
-              and a.appointment_datetime + (s.duration * interval '1 minute') > :start
+              and a.appointment_datetime
+                  + (coalesce(a.service_duration_minutes, s.duration, 0) * interval '1 minute') > :start
             order by a.appointment_datetime asc
             """, nativeQuery = true)
     List<Appointment> findActiveOverlappingRange(@Param("employeeId") Long employeeId,

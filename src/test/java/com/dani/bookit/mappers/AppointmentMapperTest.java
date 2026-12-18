@@ -83,6 +83,38 @@ class AppointmentMapperTest {
         assertThat(dto.getClientPhone()).isEqualTo("600222333");
     }
 
+    @Test
+    void toDto_usesSnapshotInsteadOfLiveService_whenServiceWasEdited(){
+
+        Appointment appointment = appointmentWithClient();
+        ServiceOffering service = appointment.getServiceOffering();
+        AppointmentMapper.snapshotService(appointment, service);
+        // Simula que el servicio se edita despues de reservar la cita.
+        service.setName("Corte VIP");
+        service.setDuration(90);
+        service.setPrice(40.0);
+
+        AppointmentResponseDto dto = AppointmentMapper.toDto(appointment);
+
+        assertThat(dto.getServiceOfferingName()).isEqualTo("Corte");
+        assertThat(dto.getServiceOfferingDuration()).isEqualTo(45);
+        assertThat(dto.getServiceOfferingPrice()).isEqualTo(20.0);
+    }
+
+    @Test
+    void toDto_fallsBackToLiveService_whenSnapshotIsMissing(){
+
+        Appointment appointment = appointmentWithClient();
+        appointment.getServiceOffering().setDuration(45);
+        appointment.getServiceOffering().setPrice(20.0);
+
+        AppointmentResponseDto dto = AppointmentMapper.toDto(appointment);
+
+        assertThat(dto.getServiceOfferingName()).isEqualTo("Corte");
+        assertThat(dto.getServiceOfferingDuration()).isEqualTo(45);
+        assertThat(dto.getServiceOfferingPrice()).isEqualTo(20.0);
+    }
+
     private Appointment appointmentWithClient() {
 
         User client = new User();
@@ -110,6 +142,8 @@ class AppointmentMapperTest {
         ServiceOffering service = new ServiceOffering();
         service.setId(3L);
         service.setName("Corte");
+        service.setDuration(45);
+        service.setPrice(20.0);
 
         Employee employee = new Employee();
         employee.setId(2L);

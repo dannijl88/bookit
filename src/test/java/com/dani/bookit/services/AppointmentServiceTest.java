@@ -711,6 +711,39 @@ public class AppointmentServiceTest {
     }
 
     @Test
+    void createManual_usesSnapshotDurationOfExistingAppointment(){
+
+        Business business = business(1L);
+        business.setAppointmentMarginMinutes(0);
+        Employee employee = employee(2L, "Ana", business);
+        ServiceOffering serviceOffering = serviceOffering(3L, "Corte", business);
+        serviceOffering.setDuration(60);
+        LocalDateTime existingStart = SLOT.toLocalDate().atTime(10, 0);
+        LocalDateTime newStart = SLOT.toLocalDate().atTime(10, 30);
+        Appointment existing = appointment(50L, Status.CONFIRMED, existingStart, serviceOffering, employee);
+        // La cita antigua conserva una duracion de 30 aunque el servicio ahora dure 60.
+        existing.setServiceDurationMinutes(30);
+
+        when(businessRepository.findById(1L)).thenReturn(Optional.of(business));
+        when(serviceOfferingRepository.findById(3L)).thenReturn(Optional.of(serviceOffering));
+        when(employeeRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(employee));
+        when(employeeScheduleRepository.findByEmployeeAndDayOfWeek(employee, newStart.getDayOfWeek()))
+                .thenReturn(List.of(schedule(employee, 9, 12)));
+        when(repository.findByEmployeeAndAppointmentDatetimeBetween(any(), any(), any()))
+                .thenReturn(List.of(existing));
+        when(timeOffRepository.findByEmployeeAndStartDatetimeLessThanAndEndDatetimeGreaterThan(any(), any(), any()))
+                .thenReturn(List.of());
+
+        AppointmentResponseDto result =
+                appointmentService.createManual(1L, manualDto(newStart, null), 1L);
+
+        assertThat(result.getStatus()).isEqualTo(Status.CONFIRMED);
+        // La cita nueva guarda la duracion actual (60) como su propia instantanea.
+        assertThat(result.getServiceOfferingDuration()).isEqualTo(60);
+        verify(repository).save(any(Appointment.class));
+    }
+
+    @Test
     void createManual_rejectsEmployeeFromAnotherBusiness(){
 
         Business pathBusiness = business(1L);
