@@ -7,6 +7,7 @@ import com.dani.bookit.entities.Employee;
 import com.dani.bookit.entities.ServiceOffering;
 import com.dani.bookit.entities.User;
 import com.dani.bookit.exceptions.AccessDeniedCustomException;
+import com.dani.bookit.exceptions.InvalidBusinessSettingsException;
 import com.dani.bookit.exceptions.InvalidSlugException;
 import com.dani.bookit.exceptions.ResourceAlreadyInUseException;
 import com.dani.bookit.exceptions.ResourceNotFoundException;
@@ -38,6 +39,8 @@ public class BusinessService {
             Pattern.compile("^[a-z0-9]+(?:-[a-z0-9]+)*$");
     private static final Set<String> RESERVED_SLUGS =
             Set.of("api", "admin", "negocio", "panel", "login");
+    private static final Set<Integer> ALLOWED_SLOT_STEPS = Set.of(5, 10, 15, 20, 30, 60);
+    private static final Set<Integer> ALLOWED_MARGINS = Set.of(0, 5, 10, 15, 30);
 
     private final BusinessRepository repository;
     private final UserRepository userRepository;
@@ -51,6 +54,7 @@ public class BusinessService {
          User user = userRepository.findById(ownerId).orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + ownerId));
 
          Business newBusiness = BusinessMapper.toEntity(dto, user);
+         applyScheduleSettings(newBusiness, dto, true);
          if (dto.getSlug() != null && !dto.getSlug().isBlank()) {
              newBusiness.setSlug(validateExplicitSlug(dto.getSlug(), null));
          } else {
@@ -118,7 +122,7 @@ public class BusinessService {
         business.setCategory(dto.getCategory());
         business.setOpeningHours(dto.getOpeningHours());
         business.setAddress(dto.getAddress());
-        business.setSlotStepMinutes(dto.getSlotStepMinutes());
+        applyScheduleSettings(business, dto, false);
         // Renombrar el negocio no cambia el slug: solo se toca si el dueño lo
         // envía explícitamente. Así los enlaces y QR ya impresos no se rompen.
         if (dto.getSlug() != null && !dto.getSlug().isBlank()) {
@@ -161,6 +165,33 @@ public class BusinessService {
         repository.save(business);
         return BusinessMapper.toResponseDto(business);
 
+    }
+
+    /** Aplica y valida el paso de huecos y el margen entre citas. */
+    private void applyScheduleSettings(Business business, BusinessRequestDto dto, boolean creating) {
+        Integer step = dto.getSlotStepMinutes();
+        if (step == null) {
+            if (creating) {
+                business.setSlotStepMinutes(15);
+            }
+        } else if (!ALLOWED_SLOT_STEPS.contains(step)) {
+            throw new InvalidBusinessSettingsException("INVALID_SLOT_STEP",
+                    "slotStepMinutes must be one of 5, 10, 15, 20, 30, 60");
+        } else {
+            business.setSlotStepMinutes(step);
+        }
+
+        Integer margin = dto.getAppointmentMarginMinutes();
+        if (margin == null) {
+            if (creating) {
+                business.setAppointmentMarginMinutes(0);
+            }
+        } else if (!ALLOWED_MARGINS.contains(margin)) {
+            throw new InvalidBusinessSettingsException("INVALID_APPOINTMENT_MARGIN",
+                    "appointmentMarginMinutes must be one of 0, 5, 10, 15, 30");
+        } else {
+            business.setAppointmentMarginMinutes(margin);
+        }
     }
 
     private String generateUniqueSlug(String name) {

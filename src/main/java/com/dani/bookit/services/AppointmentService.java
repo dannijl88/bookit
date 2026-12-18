@@ -240,9 +240,10 @@ public class AppointmentService {
 
     /**
      * Valida el intervalo real de la cita además de la lista de huecos:
-     * debe caber completo en un turno, no solaparse con citas activas y no
-     * tocar ningún bloqueo. La lista de huecos se sigue comprobando después
-     * para exigir que el inicio esté alineado con el paso del negocio.
+     * debe caber completo en un turno, no solaparse con citas activas (con el
+     * margen configurado) y no tocar ningún bloqueo. La lista de huecos se
+     * sigue comprobando después para exigir que el inicio esté alineado con el
+     * paso del negocio.
      */
     private void validateRequestedInterval(Employee employee, ServiceOffering serviceOffering,
                                            LocalDateTime start) {
@@ -252,13 +253,17 @@ public class AppointmentService {
                     "Appointment time is outside the professional's schedule");
         }
 
-        LocalTime startTime = start.toLocalTime();
-        LocalTime endTime = end.toLocalTime();
+        int marginMinutes = employee.getBusiness().getAppointmentMarginMinutes() != null
+                ? employee.getBusiness().getAppointmentMarginMinutes()
+                : AvailabilityService.DEFAULT_MARGIN_MINUTES;
         boolean withinSchedule = employeeScheduleRepository
                 .findByEmployeeAndDayOfWeek(employee, start.getDayOfWeek())
                 .stream()
-                .anyMatch(schedule -> !startTime.isBefore(schedule.getStartTime())
-                        && !endTime.isAfter(schedule.getEndTime()));
+                .anyMatch(schedule -> {
+                    LocalDateTime scheduleStart = start.toLocalDate().atTime(schedule.getStartTime());
+                    LocalDateTime scheduleEnd = start.toLocalDate().atTime(schedule.getEndTime());
+                    return !start.isBefore(scheduleStart) && !end.isAfter(scheduleEnd);
+                });
         if (!withinSchedule) {
             throw new ScheduleOverlapException("APPOINTMENT_OUTSIDE_SCHEDULE",
                     "Appointment time is outside the professional's schedule");
@@ -266,6 +271,7 @@ public class AppointmentService {
 
         LocalDateTime startOfDay = start.toLocalDate().atStartOfDay();
         LocalDateTime endOfDay = start.toLocalDate().atTime(LocalTime.MAX);
+        LocalDateTime candidateUntil = end.plusMinutes(marginMinutes);
         boolean overlaps = repository
                 .findByEmployeeAndAppointmentDatetimeBetween(employee, startOfDay, endOfDay)
                 .stream()
@@ -273,8 +279,9 @@ public class AppointmentService {
                 .anyMatch(appointment -> {
                     LocalDateTime appointmentStart = appointment.getAppointmentDatetime();
                     LocalDateTime appointmentEnd = appointmentStart
-                            .plusMinutes(appointment.getServiceOffering().getDuration());
-                    return start.isBefore(appointmentEnd) && appointmentStart.isBefore(end);
+                            .plusMinutes(effectiveDuration(appointment))
+                            .plusMinutes(marginMinutes);
+                    return start.isBefore(appointmentEnd) && appointmentStart.isBefore(candidateUntil);
                 });
         if (overlaps) {
             throw new ScheduleOverlapException("APPOINTMENT_SLOT_OCCUPIED",
@@ -286,6 +293,10 @@ public class AppointmentService {
                 .isEmpty()) {
             throw new ScheduleOverlapException("APPOINTMENT_SLOT_BLOCKED", "Slot blocked by the business");
         }
+    }
+
+    private int effectiveDuration(Appointment appointment) {
+        return appointment.getServiceOffering().getDuration();
     }
 
     /**

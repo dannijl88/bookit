@@ -29,10 +29,13 @@ public class BusinessRequestDto {
     @NotBlank
     private String openingHours;
 
-    /** NULL = usar la duración del servicio como paso entre huecos. */
+    /** Opciones permitidas: 5, 10, 15, 20, 30 o 60 minutos. */
     @Min(5)
     @Max(120)
     private Integer slotStepMinutes;
+
+    /** Minutos extra tras cada cita antes de que empiece la siguiente. */
+    private Integer appointmentMarginMinutes;
 
     /**
      * Enlace público. En el alta es opcional (si falta se genera desde el
@@ -40,5 +43,11 @@ public class BusinessRequestDto {
      */
     @Size(max = 80)
     private String slug;
+
+    /** Constructor histórico (sin margen) para pruebas y llamadas existentes. */
+    public BusinessRequestDto(String name, String address, String phone, String category,
+                              String openingHours, Integer slotStepMinutes, String slug) {
+        this(name, address, phone, category, openingHours, slotStepMinutes, null, slug);
+    }
 
 }
