@@ -25,6 +25,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.text.Normalizer;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -46,6 +47,7 @@ public class BusinessService {
     private final UserRepository userRepository;
     private final EmployeeRepository employeeRepository;
     private final ServiceOfferingRepository serviceOfferingRepository;
+    private final ZoneId appZoneId;
 
     @Transactional
     @CacheEvict(value = "businesses", allEntries = true)
@@ -61,7 +63,7 @@ public class BusinessService {
              newBusiness.setSlug(generateUniqueSlug(dto.getName()));
          }
          repository.save(newBusiness);
-         return BusinessMapper.toResponseDto(newBusiness);
+         return BusinessMapper.toResponseDto(newBusiness, appZoneId);
      }
 
     @Transactional(readOnly = true)
@@ -91,7 +93,7 @@ public class BusinessService {
         if(Boolean.FALSE.equals(business.getActive())){
             throw new ResourceNotFoundException("Business not found with id: " + id);
         }
-        return BusinessMapper.toResponseDto(business);
+        return BusinessMapper.toResponseDto(business, appZoneId);
     }
 
     /**
@@ -106,7 +108,7 @@ public class BusinessService {
         if(Boolean.FALSE.equals(business.getActive())){
             throw new ResourceNotFoundException("Business not found with slug: " + slug);
         }
-        return BusinessMapper.toResponseDto(business);
+        return BusinessMapper.toResponseDto(business, appZoneId);
     }
 
     @Transactional
@@ -129,7 +131,7 @@ public class BusinessService {
             business.setSlug(validateExplicitSlug(dto.getSlug(), businessId));
         }
         repository.save(business);
-        return BusinessMapper.toResponseDto(business);
+        return BusinessMapper.toResponseDto(business, appZoneId);
 
      }
     @Transactional
@@ -142,7 +144,7 @@ public class BusinessService {
          }
          business.setActive(true);
          repository.save(business);
-         return BusinessMapper.toResponseDto(business);
+         return BusinessMapper.toResponseDto(business, appZoneId);
 
      }
 
@@ -163,7 +165,7 @@ public class BusinessService {
         services.forEach(s -> s.setActive(false));
         serviceOfferingRepository.saveAll(services);
         repository.save(business);
-        return BusinessMapper.toResponseDto(business);
+        return BusinessMapper.toResponseDto(business, appZoneId);
 
     }
 

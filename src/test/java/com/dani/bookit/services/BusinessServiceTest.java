@@ -15,13 +15,14 @@ import com.dani.bookit.repositories.BusinessRepository;
 import com.dani.bookit.repositories.EmployeeRepository;
 import com.dani.bookit.repositories.ServiceOfferingRepository;
 import com.dani.bookit.repositories.UserRepository;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 
@@ -45,8 +46,23 @@ public class BusinessServiceTest {
     @Mock
     private ServiceOfferingRepository serviceOfferingRepository;
 
-    @InjectMocks
     private BusinessService businessService;
+
+    @BeforeEach
+    void setUp() {
+        businessService = new BusinessService(repository, userRepository, employeeRepository,
+                serviceOfferingRepository, ZoneId.of("Europe/Madrid"));
+    }
+
+    @Test
+    void findById_exposesConfiguredBusinessTimeZone(){
+        Business business = business(1L);
+        when(repository.findById(1L)).thenReturn(Optional.of(business));
+
+        BusinessResponseDto result = businessService.findById(1L);
+
+        assertThat(result.getTimeZone()).isEqualTo("Europe/Madrid");
+    }
 
     @Test
     void deactivate_deactivatesBusinessEmployeesAndServices(){
