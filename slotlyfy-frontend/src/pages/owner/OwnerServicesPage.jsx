@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Scissors } from 'lucide-react'
 import { businessApi, ownerApi } from '../../api'
 import useAsync from '../../hooks/useAsync'
@@ -27,10 +27,17 @@ export default function OwnerServicesPage() {
   const toast = useToast()
 
   const [form, setForm] = useState(EMPTY)
+  const [editingId, setEditingId] = useState(null)
   const [errors, setErrors] = useState({})
   const [formError, setFormError] = useState(null)
   const [submitting, setSubmitting] = useState(false)
   const [busyId, setBusyId] = useState(null)
+  const formPanelRef = useRef(null)
+
+  useEffect(() => {
+    if (editingId === null) return
+    formPanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+  }, [editingId])
 
   const services = useAsync(
     () => (business ? businessApi.getBusinessServices(business.id) : Promise.resolve([])),
@@ -62,8 +69,8 @@ export default function OwnerServicesPage() {
 
     const duration = Number(form.duration)
     if (!form.duration.trim()) next.duration = 'Indica la duración.'
-    else if (!Number.isInteger(duration) || duration < 5) {
-      next.duration = 'La duración mínima es de 5 minutos.'
+    else if (!Number.isInteger(duration) || duration < 5 || duration % 5 !== 0) {
+      next.duration = 'La duración mínima es de 5 minutos y debe ser múltiplo de 5.'
     }
 
     setErrors(next)
@@ -75,23 +82,57 @@ export default function OwnerServicesPage() {
     setFormError(null)
     if (!validate()) return
 
+    const payload = {
+      name: form.name.trim(),
+      description: form.description.trim(),
+      price: Number(form.price),
+      duration: Number(form.duration),
+    }
+
     setSubmitting(true)
     try {
-      await ownerApi.createService({
-        businessId: business.id,
-        name: form.name.trim(),
-        description: form.description.trim(),
-        price: Number(form.price),
-        duration: Number(form.duration),
-      })
-      toast.success(`Servicio "${form.name.trim()}" añadido.`)
+      if (editingId !== null) {
+        await ownerApi.updateService(editingId, payload)
+        toast.success(`Servicio "${payload.name}" actualizado.`)
+      } else {
+        await ownerApi.createService({ businessId: business.id, ...payload })
+        toast.success(`Servicio "${payload.name}" añadido.`)
+      }
       setForm(EMPTY)
+      setEditingId(null)
+      setErrors({})
       services.reload()
     } catch (error) {
-      setFormError(extractApiError(error, 'No hemos podido crear el servicio.'))
+      setFormError(
+        extractApiError(
+          error,
+          editingId !== null
+            ? 'No hemos podido guardar los cambios del servicio.'
+            : 'No hemos podido crear el servicio.',
+        ),
+      )
     } finally {
       setSubmitting(false)
     }
+  }
+
+  const startEdit = (service) => {
+    setEditingId(service.id)
+    setForm({
+      name: service.name || '',
+      description: service.description || '',
+      price: service.price != null ? String(service.price) : '',
+      duration: service.duration != null ? String(service.duration) : '',
+    })
+    setErrors({})
+    setFormError(null)
+  }
+
+  const cancelEdit = () => {
+    setEditingId(null)
+    setForm(EMPTY)
+    setErrors({})
+    setFormError(null)
   }
 
   const toggleActive = async (service) => {
@@ -149,14 +190,19 @@ export default function OwnerServicesPage() {
                   </p>
                 </div>
 
-                <Button
-                  variant="secondary"
-                  size="xs"
-                  onClick={() => toggleActive(service)}
-                  loading={busyId === service.id}
-                >
-                  Desactivar
-                </Button>
+                <div className="flex shrink-0 gap-2">
+                  <Button variant="secondary" size="xs" onClick={() => startEdit(service)}>
+                    Editar
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="xs"
+                    onClick={() => toggleActive(service)}
+                    loading={busyId === service.id}
+                  >
+                    Desactivar
+                  </Button>
+                </div>
               </Card>
             ))}
           </div>
@@ -169,8 +215,17 @@ export default function OwnerServicesPage() {
         </Alert>
       </div>
 
-      <Card className="h-fit p-5 sm:p-6">
-        <h3 className="font-bold text-slate-900">Nuevo servicio</h3>
+      <Card ref={formPanelRef} className="h-fit p-5 sm:p-6">
+        <h3 className="font-bold text-slate-900">
+          {editingId !== null ? 'Editar servicio' : 'Nuevo servicio'}
+        </h3>
+
+        {editingId !== null && (
+          <Alert tone="info" className="mt-3">
+            Los cambios sólo se aplican a las citas nuevas: las citas ya reservadas conservan el
+            nombre, la duración y el precio con los que se crearon.
+          </Alert>
+        )}
 
         <form onSubmit={handleSubmit} noValidate className="mt-4 space-y-4">
           {formError && <Alert tone="error">{formError}</Alert>}
@@ -216,37 +271,58 @@ export default function OwnerServicesPage() {
               value={form.duration}
               onChange={update('duration')}
               error={errors.duration}
+              hint="Mínimo 5 minutos, en múltiplos de 5."
               required
             />
           </div>
 
-          <div>
-            <p className="mb-2 text-xs font-medium text-slate-500">Plantillas rápidas</p>
-            <div className="flex flex-wrap gap-2">
-              {PRESETS.map((preset) => (
-                <button
-                  key={preset.label}
-                  type="button"
-                  onClick={() => {
-                    setForm({
-                      name: preset.label,
-                      description: '',
-                      price: preset.price,
-                      duration: preset.duration,
-                    })
-                    setErrors({})
-                  }}
-                  className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700"
-                >
-                  {preset.label}
-                </button>
-              ))}
-            </div>
-          </div>
+          <p className="text-xs leading-relaxed text-slate-500">
+            El servicio queda disponible para todo el equipo. Asignarlo a profesionales concretos
+            todavía no está disponible en este backend.
+          </p>
 
-          <Button type="submit" full loading={submitting}>
-            {submitting ? 'Añadiendo…' : 'Añadir servicio'}
-          </Button>
+          {editingId === null && (
+            <div>
+              <p className="mb-2 text-xs font-medium text-slate-500">Plantillas rápidas</p>
+              <div className="flex flex-wrap gap-2">
+                {PRESETS.map((preset) => (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    onClick={() => {
+                      setForm({
+                        name: preset.label,
+                        description: '',
+                        price: preset.price,
+                        duration: preset.duration,
+                      })
+                      setErrors({})
+                    }}
+                    className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700"
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="flex flex-wrap gap-2">
+            {editingId !== null && (
+              <Button type="button" variant="secondary" onClick={cancelEdit} disabled={submitting}>
+                Cancelar edición
+              </Button>
+            )}
+            <Button type="submit" loading={submitting} className="flex-1">
+              {submitting
+                ? editingId !== null
+                  ? 'Guardando…'
+                  : 'Añadiendo…'
+                : editingId !== null
+                  ? 'Guardar cambios'
+                  : 'Añadir servicio'}
+            </Button>
+          </div>
         </form>
       </Card>
     </div>

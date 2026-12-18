@@ -116,6 +116,7 @@ const ROUTES = {
   'POST /api/schedules': () => (scenario.overlap ? [409, 'This schedule overlaps with existing schedule'] : [201, { id: 3, dayOfWeek: 'TUESDAY', startTime: '09:00:00', endTime: '14:00:00', employeeId: 9, employeeName: 'Lucía' }]),
   'DELETE /api/schedules/3': () => [204, ''],
   'POST /api/services': () => [201, { id: 4, name: 'Color', description: 'Color completo', price: 69, duration: 120, businessId: 1, businessName: 'Studio Bella', active: true }],
+  'PATCH /api/services/4': () => [200, { id: 4, name: 'Color actualizado', description: 'Color completo', price: 75, duration: 90, businessId: 1, businessName: 'Studio Bella', active: true }],
   'PATCH /api/services/4/deactivate': () => [200, { id: 4, active: false }],
   'GET /api/time-off/employee/9': () => [200, [{ id: 31, startDatetime: '2026-10-15T13:00:00', endDatetime: '2026-10-15T14:00:00', reason: 'Descanso', employeeId: 9, employeeName: 'Lucía' }]],
   'POST /api/time-off': () => [201, {
@@ -539,6 +540,25 @@ await check('los endpoints de propietario mandan los ids por query param', async
   })
 })
 
+await check('updateService manda los campos editables por PATCH', async () => {
+  const updated = await ownerApi.updateService(4, {
+    name: 'Color actualizado',
+    description: 'Color completo',
+    price: 75,
+    duration: 90,
+  })
+  assert.equal(last().method, 'PATCH')
+  assert.equal(last().path, '/api/services/4')
+  assert.deepEqual(last().body, {
+    name: 'Color actualizado',
+    description: 'Color completo',
+    price: 75,
+    duration: 90,
+  })
+  assert.equal(updated.name, 'Color actualizado')
+  assert.equal(updated.duration, 90)
+})
+
 await check('los ids de activación van en la URL, no en el body', async () => {
   await ownerApi.setEmployeeActive(9, true)
   assert.equal(last().path, '/api/employees/9/activate')
@@ -571,6 +591,22 @@ await check('extractApiError traduce los mensajes del backend', () => {
   assert.equal(
     extractApiError(plain(409, 'This schedule overlaps with existing schedule')),
     'Ese tramo se solapa con un horario que ya existe.',
+  )
+  // Errores estructurados: manda el código estable y nunca el texto técnico.
+  assert.equal(
+    extractApiError(
+      plain(400, {
+        code: 'INVALID_SERVICE_DURATION',
+        message: 'Service duration must be a multiple of 5 minutes and at least 5',
+      }),
+    ),
+    'La duración debe ser de al menos 5 minutos y en múltiplos de 5.',
+  )
+  assert.equal(
+    extractApiError(
+      plain(400, { code: 'AVAILABILITY_PAST_DATE', message: 'Cannot check availability for a past date' }),
+    ),
+    'Esa fecha ya ha pasado. Elige un día a partir de hoy.',
   )
   assert.equal(
     extractApiError(plain(409, "Appointment time is outside the professional's schedule")),
