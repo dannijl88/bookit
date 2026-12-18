@@ -6,6 +6,7 @@ import { useToast } from '../../hooks/useToast'
 import { extractApiError } from '../../lib/errors'
 import { resolveListState } from '../../lib/viewState'
 import { DAYS_OF_WEEK } from '../../lib/domain'
+import { buildTimeOptions, shiftsOverlap, timeValueToMinutes } from '../../lib/schedules'
 import { slotToShortTime } from '../../lib/format'
 import { Card } from '../../components/ui/Card'
 import Button from '../../components/ui/Button'
@@ -127,6 +128,8 @@ export default function OwnerTeamPage() {
 
 /* --------------------------------------------------------- tarjeta equipo */
 
+const TIME_OPTIONS = buildTimeOptions(15)
+
 function EmployeeCard({ employee, onChanged }) {
   const toast = useToast()
   const [busy, setBusy] = useState(false)
@@ -156,11 +159,35 @@ function EmployeeCard({ employee, onChanged }) {
     return total + (eh * 60 + em - (sh * 60 + sm)) / 60
   }, 0)
 
+  const dayShifts = grouped.get(shift.dayOfWeek) || []
+  const startMinutes = timeValueToMinutes(shift.startTime)
+  const endMinutes = timeValueToMinutes(shift.endTime)
+  const conflictingShift =
+    startMinutes != null && endMinutes != null && endMinutes > startMinutes
+      ? dayShifts.find((item) =>
+          shiftsOverlap(shift.startTime, shift.endTime, item.startTime, item.endTime),
+        )
+      : null
+
+  let shiftValidation = null
+  if (startMinutes == null || endMinutes == null) {
+    shiftValidation = 'Elige una hora de inicio y una hora de fin.'
+  } else if (endMinutes <= startMinutes) {
+    shiftValidation = 'La hora de fin debe ser posterior a la hora de inicio.'
+  } else if (conflictingShift) {
+    shiftValidation = `Ese turno se solapa con el turno ${slotToShortTime(conflictingShift.startTime)}–${slotToShortTime(conflictingShift.endTime)} de ese día. Ajusta las horas o elimina el turno que coincide.`
+  }
+
+  const updateShift = (field) => (event) => {
+    setShift((current) => ({ ...current, [field]: event.target.value }))
+    setShiftError(null)
+  }
+
   const addShift = async (event) => {
     event.preventDefault()
     setShiftError(null)
-    if (shift.startTime >= shift.endTime) {
-      setShiftError('La hora de inicio debe ser anterior a la de fin.')
+    if (shiftValidation) {
+      setShiftError(shiftValidation)
       return
     }
 
@@ -242,7 +269,7 @@ function EmployeeCard({ employee, onChanged }) {
                 return (
                   <li
                     key={day.value}
-                    className="flex items-center justify-between gap-3 rounded-lg px-2 py-1.5 text-sm"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-sm"
                   >
                     <span className="font-medium text-slate-700">{day.label}</span>
                     {shifts.length === 0 ? (
@@ -256,11 +283,11 @@ function EmployeeCard({ employee, onChanged }) {
                             onClick={() => removeShift(item)}
                             title="Eliminar turno"
                             aria-label={`Eliminar turno ${slotToShortTime(item.startTime)}–${slotToShortTime(item.endTime)}`}
-                            className="group inline-flex items-center gap-1 rounded-md bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-700 transition hover:bg-rose-50 hover:text-rose-600"
+                            className="group inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-brand-50 px-3 py-1.5 text-xs font-semibold text-brand-700 transition hover:bg-rose-50 hover:text-rose-600"
                           >
                             {slotToShortTime(item.startTime)}–{slotToShortTime(item.endTime)}
                             <X
-                              className="h-3.5 w-3.5 opacity-0 transition group-hover:opacity-100"
+                              className="h-4 w-4 opacity-60 transition group-hover:opacity-100"
                               strokeWidth={1.75}
                               aria-hidden="true"
                             />
@@ -278,11 +305,7 @@ function EmployeeCard({ employee, onChanged }) {
         <form onSubmit={addShift} className="space-y-3">
           {shiftError && <Alert tone="error">{shiftError}</Alert>}
 
-          <Select
-            label="Día"
-            value={shift.dayOfWeek}
-            onChange={(event) => setShift((s) => ({ ...s, dayOfWeek: event.target.value }))}
-          >
+          <Select label="Día" value={shift.dayOfWeek} onChange={updateShift('dayOfWeek')}>
             {DAYS_OF_WEEK.map((day) => (
               <option key={day.value} value={day.value}>
                 {day.label}
@@ -291,27 +314,40 @@ function EmployeeCard({ employee, onChanged }) {
           </Select>
 
           <div className="grid grid-cols-2 gap-3">
-            <Input
-              label="Desde"
-              type="time"
-              step="900"
-              value={shift.startTime}
-              onChange={(event) => setShift((s) => ({ ...s, startTime: event.target.value }))}
-            />
-            <Input
-              label="Hasta"
-              type="time"
-              step="900"
-              value={shift.endTime}
-              onChange={(event) => setShift((s) => ({ ...s, endTime: event.target.value }))}
-            />
+            <Select label="Desde" value={shift.startTime} onChange={updateShift('startTime')}>
+              {TIME_OPTIONS.map((time) => (
+                <option key={time} value={time}>
+                  {time}
+                </option>
+              ))}
+            </Select>
+            <Select label="Hasta" value={shift.endTime} onChange={updateShift('endTime')}>
+              {TIME_OPTIONS.map((time) => (
+                <option key={time} value={time}>
+                  {time}
+                </option>
+              ))}
+            </Select>
           </div>
 
-          <Button type="submit" variant="soft" size="sm" full loading={submitting}>
+          {shiftValidation && (
+            <p className="text-xs font-medium text-rose-600" role="status">
+              {shiftValidation}
+            </p>
+          )}
+
+          <Button
+            type="submit"
+            variant="soft"
+            full
+            loading={submitting}
+            disabled={Boolean(shiftValidation) || schedules.loading}
+          >
             Añadir turno
           </Button>
-          <p className="text-xs text-slate-500">
-            Los turnos no pueden solaparse en el mismo día.
+          <p className="text-xs leading-relaxed text-slate-500">
+            Elige horas en tramos de 15 minutos. Puedes añadir varios turnos al mismo día (por
+            ejemplo, 09:00–14:00 y 16:00–20:00), pero nunca pueden solaparse.
           </p>
         </form>
       </div>

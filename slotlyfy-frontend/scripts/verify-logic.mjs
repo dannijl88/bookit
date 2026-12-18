@@ -29,7 +29,10 @@ import {
 import { buildPage, dedupeAndSort, toPage, pageWindow } from '../src/lib/pagination.js'
 import { homePathForRole, ROLES } from '../src/lib/domain.js'
 import {
+  buildTimeOptions,
   isWorkingDay,
+  shiftsOverlap,
+  timeValueToMinutes,
   weekdayKey,
   workingWeekdays,
 } from '../src/lib/schedules.js'
@@ -295,6 +298,26 @@ check('isWorkingDay marca como no disponible un día sin turno', () => {
   const days = workingWeekdays([{ dayOfWeek: 'MONDAY' }])
   assert.equal(isWorkingDay(new Date(2026, 9, 12), days), true)
   assert.equal(isWorkingDay(new Date(2026, 9, 13), days), false)
+})
+
+check('buildTimeOptions genera tramos de 15 minutos de 00:00 a 23:45', () => {
+  const options = buildTimeOptions()
+  assert.equal(options.length, 96)
+  assert.equal(options[0], '00:00')
+  assert.equal(options[36], '09:00')
+  assert.equal(options[95], '23:45')
+  assert.equal(buildTimeOptions(5).length, 288)
+})
+
+check('timeValueToMinutes y shiftsOverlap detectan turnos solapados o contiguos', () => {
+  assert.equal(timeValueToMinutes('09:15:00'), 555)
+  assert.equal(timeValueToMinutes('24:00'), null)
+  assert.equal(timeValueToMinutes(''), null)
+  assert.equal(shiftsOverlap('09:00', '14:00', '13:45', '20:00'), true)
+  assert.equal(shiftsOverlap('09:00', '14:00', '10:00', '11:00'), true)
+  // Contiguos (uno termina justo cuando empieza el otro) no se solapan.
+  assert.equal(shiftsOverlap('09:00', '14:00', '14:00', '20:00'), false)
+  assert.equal(shiftsOverlap('16:00', '20:00', '09:00', '14:00'), false)
 })
 
 console.log('viewState.js · estados de carga')
