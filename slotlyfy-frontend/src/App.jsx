@@ -21,7 +21,6 @@ const OwnerTeamPage = lazy(() => import('./pages/owner/OwnerTeamPage'))
 const OwnerAgendaPage = lazy(() => import('./pages/owner/OwnerAgendaPage'))
 const OwnerTimeOffPage = lazy(() => import('./pages/owner/OwnerTimeOffPage'))
 const OwnerAppointmentsPage = lazy(() => import('./pages/owner/OwnerAppointmentsPage'))
-const IconosPruebaPage = lazy(() => import('./pages/IconosPruebaPage'))
 
 export default function App() {
   return (
@@ -35,8 +34,6 @@ export default function App() {
               <Route path="negocio/:slug" element={<BusinessDetailPage />} />
               {/* Se conserva el enlace antiguo por id para no romper URLs. */}
               <Route path="businesses/:businessId" element={<BusinessDetailPage />} />
-              {/* Página temporal de revisión de iconos; no enlazada desde la app. */}
-              <Route path="iconos-prueba" element={<IconosPruebaPage />} />
 
               <Route element={<GuestRoute />}>
                 <Route path="login" element={<LoginPage />} />
