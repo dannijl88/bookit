@@ -36,6 +36,11 @@ import {
   weekdayKey,
   workingWeekdays,
 } from '../src/lib/schedules.js'
+import {
+  findShiftsOutsideBusinessHours,
+  formatBusinessHoursSummary,
+  validateBusinessShifts,
+} from '../src/lib/businessHours.js'
 import { resolveListState, resolvePanelState } from '../src/lib/viewState.js'
 
 let checks = 0
@@ -318,6 +323,63 @@ check('timeValueToMinutes y shiftsOverlap detectan turnos solapados o contiguos'
   // Contiguos (uno termina justo cuando empieza el otro) no se solapan.
   assert.equal(shiftsOverlap('09:00', '14:00', '14:00', '20:00'), false)
   assert.equal(shiftsOverlap('16:00', '20:00', '09:00', '14:00'), false)
+})
+
+console.log('businessHours.js · horario de apertura informativo')
+
+check('validateBusinessShifts acepta horario partido sin solapes y rechaza solapes/rangos', () => {
+  assert.equal(
+    validateBusinessShifts([
+      { dayOfWeek: 'MONDAY', startTime: '09:00', endTime: '14:00' },
+      { dayOfWeek: 'MONDAY', startTime: '16:00', endTime: '20:00' },
+    ]),
+    null,
+  )
+  assert.match(
+    validateBusinessShifts([
+      { dayOfWeek: 'MONDAY', startTime: '09:00', endTime: '14:00' },
+      { dayOfWeek: 'MONDAY', startTime: '13:00', endTime: '18:00' },
+    ]),
+    /solapan/,
+  )
+  assert.match(
+    validateBusinessShifts([{ dayOfWeek: 'MONDAY', startTime: '14:00', endTime: '14:00' }]),
+    /posterior/,
+  )
+})
+
+check('formatBusinessHoursSummary usa los turnos y cae al texto legado si no hay', () => {
+  assert.equal(formatBusinessHoursSummary([], '09:00-18:00'), '09:00-18:00')
+  const summary = formatBusinessHoursSummary(
+    [
+      { dayOfWeek: 'MONDAY', startTime: '09:00', endTime: '14:00' },
+      { dayOfWeek: 'MONDAY', startTime: '16:00', endTime: '20:00' },
+      { dayOfWeek: 'TUESDAY', startTime: '09:00', endTime: '14:00' },
+      { dayOfWeek: 'TUESDAY', startTime: '16:00', endTime: '20:00' },
+    ],
+    'texto legado',
+  )
+  assert.match(summary, /Lun-Mar 09:00-14:00, 16:00-20:00/)
+})
+
+check('findShiftsOutsideBusinessHours avisa solo de turnos fuera de apertura', () => {
+  const businessShifts = [
+    { dayOfWeek: 'MONDAY', startTime: '09:00', endTime: '14:00' },
+    { dayOfWeek: 'MONDAY', startTime: '16:00', endTime: '20:00' },
+  ]
+  const outside = findShiftsOutsideBusinessHours(businessShifts, [
+    {
+      employeeId: 1,
+      employeeName: 'Ana',
+      schedules: [
+        { dayOfWeek: 'MONDAY', startTime: '09:00', endTime: '13:00' },
+        { dayOfWeek: 'MONDAY', startTime: '15:00', endTime: '19:00' },
+        { dayOfWeek: 'TUESDAY', startTime: '09:00', endTime: '12:00' },
+      ],
+    },
+  ])
+  assert.equal(outside.length, 2)
+  assert.equal(outside[0].employeeName, 'Ana')
 })
 
 console.log('viewState.js · estados de carga')

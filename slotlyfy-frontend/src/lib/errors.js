@@ -36,6 +36,9 @@ const CODE_MESSAGES = {
   SCHEDULE_OVERLAP: 'Ese tramo se solapa con un horario que ya existe.',
   INVALID_SCHEDULE_RANGE: 'La hora de fin debe ser posterior a la hora de inicio.',
   INVALID_BUSINESS_SETTINGS: 'Revisa los ajustes de la agenda: hay un valor no permitido.',
+  INVALID_BUSINESS_SCHEDULE:
+    'El horario de apertura no es válido: revisa que cada tramo termine después de empezar y que no se solapen.',
+  INVALID_OPENING_HOURS: 'Indica al menos un turno de apertura o un horario en texto.',
   INVALID_SLOT_STEP:
     'El intervalo de inicio debe ser de 5, 10, 15, 20, 30 o 60 minutos.',
   INVALID_APPOINTMENT_MARGIN:

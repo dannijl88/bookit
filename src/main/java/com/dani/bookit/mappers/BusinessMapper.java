@@ -2,10 +2,13 @@ package com.dani.bookit.mappers;
 
 import com.dani.bookit.dto.BusinessRequestDto;
 import com.dani.bookit.dto.BusinessResponseDto;
+import com.dani.bookit.dto.BusinessScheduleResponseDto;
 import com.dani.bookit.entities.Business;
 import com.dani.bookit.entities.User;
 
 import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.List;
 
 public class BusinessMapper {
 
@@ -27,7 +30,7 @@ public class BusinessMapper {
     }
 
     public static BusinessResponseDto toResponseDto(Business business){
-        return toResponseDto(business, null);
+        return toResponseDto(business, null, List.of());
     }
 
     /**
@@ -36,6 +39,11 @@ public class BusinessMapper {
      * navegador (ni de UTC).
      */
     public static BusinessResponseDto toResponseDto(Business business, ZoneId appZoneId){
+        return toResponseDto(business, appZoneId, List.of());
+    }
+
+    public static BusinessResponseDto toResponseDto(Business business, ZoneId appZoneId,
+                                                    List<BusinessScheduleResponseDto> shifts){
 
         BusinessResponseDto dto = new BusinessResponseDto();
         dto.setId(business.getId());
@@ -53,6 +61,7 @@ public class BusinessMapper {
         dto.setOwnerName(business.getOwner().getName());
         dto.setActive(business.getActive());
         dto.setSlug(business.getSlug());
+        dto.setShifts(shifts == null ? new ArrayList<>() : new ArrayList<>(shifts));
         return dto;
 
     }

@@ -5,6 +5,9 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.util.ArrayList;
+import java.util.List;
+
 @Setter @Getter
 @AllArgsConstructor
 @NoArgsConstructor
@@ -23,5 +26,8 @@ public class BusinessResponseDto {
     private Long ownerId;
     private String ownerName;
     private String slug;
+
+    /** Turnos estructurados de apertura; vacio si el negocio usa openingHours. */
+    private List<BusinessScheduleResponseDto> shifts = new ArrayList<>();
 
 }

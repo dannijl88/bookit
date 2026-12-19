@@ -2,7 +2,9 @@ package com.dani.bookit.services;
 
 import com.dani.bookit.dto.BusinessRequestDto;
 import com.dani.bookit.dto.BusinessResponseDto;
+import com.dani.bookit.dto.BusinessScheduleRequestDto;
 import com.dani.bookit.entities.Business;
+import com.dani.bookit.entities.BusinessSchedule;
 import com.dani.bookit.entities.Employee;
 import com.dani.bookit.entities.ServiceOffering;
 import com.dani.bookit.entities.User;
@@ -12,6 +14,7 @@ import com.dani.bookit.exceptions.InvalidSlugException;
 import com.dani.bookit.exceptions.ResourceAlreadyInUseException;
 import com.dani.bookit.exceptions.ResourceNotFoundException;
 import com.dani.bookit.repositories.BusinessRepository;
+import com.dani.bookit.repositories.BusinessScheduleRepository;
 import com.dani.bookit.repositories.EmployeeRepository;
 import com.dani.bookit.repositories.ServiceOfferingRepository;
 import com.dani.bookit.repositories.UserRepository;
@@ -22,6 +25,8 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.DayOfWeek;
+import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
@@ -40,6 +45,8 @@ public class BusinessServiceTest {
     @Mock
     private BusinessRepository repository;
     @Mock
+    private BusinessScheduleRepository businessScheduleRepository;
+    @Mock
     private UserRepository userRepository;
     @Mock
     private EmployeeRepository employeeRepository;
@@ -50,8 +57,9 @@ public class BusinessServiceTest {
 
     @BeforeEach
     void setUp() {
-        businessService = new BusinessService(repository, userRepository, employeeRepository,
-                serviceOfferingRepository, ZoneId.of("Europe/Madrid"));
+        businessService = new BusinessService(repository, businessScheduleRepository,
+                userRepository, employeeRepository, serviceOfferingRepository,
+                ZoneId.of("Europe/Madrid"));
     }
 
     @Test
@@ -420,6 +428,131 @@ public class BusinessServiceTest {
 
         assertThatThrownBy(() -> businessService.findBySlug("mi-local"))
                 .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void create_withStructuredShifts_savesSplitHoursAndUsesSummaryFallback() {
+        when(userRepository.findById(1L)).thenReturn(Optional.of(owner()));
+        when(repository.existsBySlug(anyString())).thenReturn(false);
+        when(businessScheduleRepository.saveAll(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        BusinessRequestDto dto = new BusinessRequestDto(
+                "Studio Bella", "Calle Mayor 1", "910000000", "Peluquería",
+                "", 15, 0, null,
+                List.of(
+                        schedule(DayOfWeek.MONDAY, 9, 0, 14, 0),
+                        schedule(DayOfWeek.MONDAY, 16, 0, 20, 0),
+                        schedule(DayOfWeek.TUESDAY, 9, 0, 18, 0)));
+
+        BusinessResponseDto result = businessService.create(dto, 1L);
+
+        assertThat(result.getShifts()).hasSize(3);
+        assertThat(result.getOpeningHours())
+                .contains("Lun 09:00-14:00, 16:00-20:00")
+                .contains("Mar 09:00-18:00");
+        ArgumentCaptor<Business> captor = ArgumentCaptor.forClass(Business.class);
+        verify(repository).save(captor.capture());
+        assertThat(captor.getValue().getOpeningHours()).isNotBlank();
+    }
+
+    @Test
+    void create_rejectsOverlappingBusinessShiftsOnSameDay() {
+        when(userRepository.findById(1L)).thenReturn(Optional.of(owner()));
+
+        BusinessRequestDto dto = new BusinessRequestDto(
+                "Studio Bella", "Calle Mayor 1", "910000000", "Peluquería",
+                "09:00-20:00", 15, 0, null,
+                List.of(
+                        schedule(DayOfWeek.MONDAY, 9, 0, 14, 0),
+                        schedule(DayOfWeek.MONDAY, 13, 0, 18, 0)));
+
+        assertThatThrownBy(() -> businessService.create(dto, 1L))
+                .isInstanceOf(InvalidBusinessSettingsException.class)
+                .hasFieldOrPropertyWithValue("code", "INVALID_BUSINESS_SCHEDULE");
+
+        verify(repository, never()).save(any());
+        verify(businessScheduleRepository, never()).saveAll(any());
+    }
+
+    @Test
+    void create_rejectsBusinessShiftWhoseEndIsNotAfterStart() {
+        when(userRepository.findById(1L)).thenReturn(Optional.of(owner()));
+
+        BusinessRequestDto dto = new BusinessRequestDto(
+                "Studio Bella", "Calle Mayor 1", "910000000", "Peluquería",
+                "09:00-20:00", 15, 0, null,
+                List.of(schedule(DayOfWeek.MONDAY, 14, 0, 14, 0)));
+
+        assertThatThrownBy(() -> businessService.create(dto, 1L))
+                .isInstanceOf(InvalidBusinessSettingsException.class)
+                .hasFieldOrPropertyWithValue("code", "INVALID_BUSINESS_SCHEDULE");
+
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void create_withoutShiftsRequiresLegacyOpeningHours() {
+        when(userRepository.findById(1L)).thenReturn(Optional.of(owner()));
+
+        BusinessRequestDto dto = new BusinessRequestDto(
+                "Studio Bella", "Calle Mayor 1", "910000000", "Peluquería",
+                "  ", 15, 0, null, List.of());
+
+        assertThatThrownBy(() -> businessService.create(dto, 1L))
+                .isInstanceOf(InvalidBusinessSettingsException.class)
+                .hasFieldOrPropertyWithValue("code", "INVALID_OPENING_HOURS");
+
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void update_replacesBusinessShiftsAndCanClearThemToLegacyText() {
+        Business business = business(1L);
+        business.setOpeningHours("09:00-20:00");
+        when(repository.findById(1L)).thenReturn(Optional.of(business));
+        BusinessSchedule existing = new BusinessSchedule(5L, business, DayOfWeek.MONDAY,
+                LocalTime.of(9, 0), LocalTime.of(18, 0));
+        when(businessScheduleRepository.findByBusiness(business)).thenReturn(List.of(existing));
+        when(businessScheduleRepository.saveAll(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        BusinessRequestDto withShifts = new BusinessRequestDto(
+                "Studio", "Calle 1", "910000000", "Peluquería", "09:00-18:00",
+                15, 0, null, List.of(schedule(DayOfWeek.TUESDAY, 10, 0, 14, 0)));
+        BusinessResponseDto result = businessService.update(withShifts, 1L, 1L);
+        assertThat(result.getShifts()).hasSize(1);
+        verify(businessScheduleRepository).deleteAll(List.of(existing));
+
+        BusinessRequestDto clearShifts = new BusinessRequestDto(
+                "Studio", "Calle 1", "910000000", "Peluquería", "09:00-19:00",
+                15, 0, null, List.of());
+        when(businessScheduleRepository.findByBusiness(business)).thenReturn(List.of());
+        BusinessResponseDto fallback = businessService.update(clearShifts, 1L, 1L);
+        assertThat(fallback.getShifts()).isEmpty();
+        assertThat(fallback.getOpeningHours()).isEqualTo("09:00-19:00");
+    }
+
+    @Test
+    void update_preservesBusinessShiftsWhenFieldIsOmitted() {
+        Business business = business(1L);
+        business.setOpeningHours("09:00-20:00");
+        BusinessSchedule existing = new BusinessSchedule(5L, business, DayOfWeek.MONDAY,
+                LocalTime.of(9, 0), LocalTime.of(18, 0));
+        when(repository.findById(1L)).thenReturn(Optional.of(business));
+        when(businessScheduleRepository.findByBusiness(business)).thenReturn(List.of(existing));
+
+        BusinessRequestDto dto = new BusinessRequestDto(
+                "Studio", "Calle 1", "910000000", "Peluquería", "09:00-20:00",
+                15, 0, null);
+        BusinessResponseDto result = businessService.update(dto, 1L, 1L);
+
+        assertThat(result.getShifts()).hasSize(1);
+        verify(businessScheduleRepository, never()).deleteAll(any());
+    }
+
+    private BusinessScheduleRequestDto schedule(DayOfWeek day, int startHour, int startMinute,
+                                                int endHour, int endMinute) {
+        return new BusinessScheduleRequestDto(day, LocalTime.of(startHour, startMinute),
+                LocalTime.of(endHour, endMinute));
     }
 
     private User owner(){

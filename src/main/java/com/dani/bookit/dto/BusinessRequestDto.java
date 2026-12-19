@@ -1,32 +1,31 @@
 package com.dani.bookit.dto;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
-import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.util.List;
+
 @Getter @Setter
 @NoArgsConstructor
-@AllArgsConstructor
 public class BusinessRequestDto {
 
-    @NotBlank
     private String name;
 
-    @NotBlank
     private String address;
 
-    @NotBlank
     private String phone;
 
-    @NotBlank
     private String category;
 
-    @NotBlank
+    /**
+     * Horario legado en texto libre. Se sigue usando como respaldo cuando el
+     * negocio no tiene turnos estructurados (`shifts` vacio o nulo).
+     */
     private String openingHours;
 
     /** Opciones permitidas: 5, 10, 15, 20, 30 o 60 minutos. */
@@ -38,16 +37,46 @@ public class BusinessRequestDto {
     private Integer appointmentMarginMinutes;
 
     /**
-     * Enlace público. En el alta es opcional (si falta se genera desde el
-     * nombre). En la edición, null o vacío significa "no cambiar".
+     * Enlace publico. En el alta es opcional (si falta se genera desde el
+     * nombre). En la edicion, null o vacio significa "no cambiar".
      */
     @Size(max = 80)
     private String slug;
 
-    /** Constructor histórico (sin margen) para pruebas y llamadas existentes. */
+    /**
+     * Turnos semanales de apertura (solo muestra). Null en una edicion conserva
+     * los turnos actuales; una lista vacia los borra y vuelve al texto legado.
+     */
+    @Size(max = 28)
+    private List<@Valid BusinessScheduleRequestDto> shifts;
+
+    /** Constructor historico (sin turnos) para pruebas y llamadas existentes. */
     public BusinessRequestDto(String name, String address, String phone, String category,
                               String openingHours, Integer slotStepMinutes, String slug) {
-        this(name, address, phone, category, openingHours, slotStepMinutes, null, slug);
+        this(name, address, phone, category, openingHours, slotStepMinutes, null, slug, null);
+    }
+
+    /** Constructor historico (sin turnos) con margen. */
+    public BusinessRequestDto(String name, String address, String phone, String category,
+                              String openingHours, Integer slotStepMinutes,
+                              Integer appointmentMarginMinutes, String slug) {
+        this(name, address, phone, category, openingHours, slotStepMinutes,
+                appointmentMarginMinutes, slug, null);
+    }
+
+    public BusinessRequestDto(String name, String address, String phone, String category,
+                              String openingHours, Integer slotStepMinutes,
+                              Integer appointmentMarginMinutes, String slug,
+                              List<BusinessScheduleRequestDto> shifts) {
+        this.name = name;
+        this.address = address;
+        this.phone = phone;
+        this.category = category;
+        this.openingHours = openingHours;
+        this.slotStepMinutes = slotStepMinutes;
+        this.appointmentMarginMinutes = appointmentMarginMinutes;
+        this.slug = slug;
+        this.shifts = shifts;
     }
 
 }

@@ -7,6 +7,7 @@ import { extractApiError } from '../../lib/errors'
 import { resolveListState } from '../../lib/viewState'
 import { DAYS_OF_WEEK } from '../../lib/domain'
 import { buildTimeOptions, shiftsOverlap, timeValueToMinutes } from '../../lib/schedules'
+import { findShiftsOutsideBusinessHours } from '../../lib/businessHours'
 import { slotToShortTime } from '../../lib/format'
 import { Card } from '../../components/ui/Card'
 import Button from '../../components/ui/Button'
@@ -30,9 +31,36 @@ export default function OwnerTeamPage() {
     { immediate: Boolean(business) },
   )
 
+  const employeeIdsKey = (employees.data || []).map((item) => item.id).join(',')
+  const businessShiftsKey = JSON.stringify(business?.shifts || [])
+  const scheduleCheck = useAsync(
+    () => {
+      const team = employees.data || []
+      if (!business?.shifts?.length || team.length === 0) return Promise.resolve([])
+      return Promise.all(
+        team.map(async (employee) => ({
+          employeeId: employee.id,
+          employeeName: employee.name,
+          schedules: await ownerApi.getEmployeeSchedules(employee.id),
+        })),
+      )
+    },
+    [business?.id, businessShiftsKey, employeeIdsKey],
+    { immediate: Boolean(business && employees.data) },
+  )
+  const outsideShifts = findShiftsOutsideBusinessHours(
+    business?.shifts,
+    scheduleCheck.data || [],
+  )
+  const outsideNames = [...new Set(outsideShifts.map((item) => item.employeeName))]
+
   if (!business) return <EmptyBusinessState />
 
   const list = employees.data || []
+  const refreshTeam = () => {
+    employees.reload()
+    scheduleCheck.reload()
+  }
   const listState = resolveListState({
     loading: employees.loading,
     error: Boolean(employees.errorMessage),
@@ -69,6 +97,19 @@ export default function OwnerTeamPage() {
             Cada profesional necesita un horario semanal para que los clientes puedan reservar.
           </p>
 
+          {outsideShifts.length > 0 && (
+            <Alert
+              tone="warning"
+              className="mt-4"
+              title="Hay turnos fuera del horario de apertura del negocio"
+            >
+              {outsideNames.join(', ')}{' '}
+              {outsideNames.length === 1 ? 'tiene' : 'tienen'} turnos que caen fuera del horario
+              de apertura visible. Puedes guardar los cambios igualmente: las horas reservables
+              salen del horario de cada profesional.
+            </Alert>
+          )}
+
           {listState === 'loading' && <LoadingBlock label="Cargando equipo…" />}
           {listState === 'error' && (
             <Alert tone="error" className="mt-4">
@@ -91,7 +132,7 @@ export default function OwnerTeamPage() {
                 <EmployeeCard
                   key={employee.id}
                   employee={employee}
-                  onChanged={employees.reload}
+                  onChanged={refreshTeam}
                 />
               ))}
             </div>
@@ -201,6 +242,7 @@ function EmployeeCard({ employee, onChanged }) {
       })
       toast.success('Turno añadido.')
       schedules.reload()
+      onChanged?.()
     } catch (error) {
       setShiftError(extractApiError(error, 'No hemos podido crear el turno.'))
     } finally {
@@ -213,6 +255,7 @@ function EmployeeCard({ employee, onChanged }) {
       await ownerApi.deleteSchedule(schedule.id)
       toast.success('Turno eliminado.')
       schedules.reload()
+      onChanged?.()
     } catch (error) {
       toast.error(extractApiError(error, 'No hemos podido eliminar el turno.'))
     }

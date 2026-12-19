@@ -86,6 +86,21 @@ class FlywaySchemaValidationTest {
 				Integer.class);
 		assertThat(appliedV10).isEqualTo(1);
 
+		Integer appliedV11 = jdbcTemplate.queryForObject(
+				"select count(*) from flyway_schema_history where version = '11' and success = true",
+				Integer.class);
+		assertThat(appliedV11).isEqualTo(1);
+
+		Integer businessShiftCheck = jdbcTemplate.queryForObject(
+				"select count(*) from pg_constraint where conname = 'ck_business_schedule_range'",
+				Integer.class);
+		assertThat(businessShiftCheck).as("business shifts require end after start").isEqualTo(1);
+
+		Integer businessShiftDayCheck = jdbcTemplate.queryForObject(
+				"select count(*) from pg_constraint where conname = 'ck_business_schedule_day'",
+				Integer.class);
+		assertThat(businessShiftDayCheck).as("business shifts restrict day of week").isEqualTo(1);
+
 		Integer marginColumn = jdbcTemplate.queryForObject(
 				"select count(*) from information_schema.columns "
 						+ "where table_name = 'business' and column_name = 'appointment_margin_minutes' "
@@ -175,7 +190,7 @@ class FlywaySchemaValidationTest {
 				Integer.class);
 		assertThat(oldDurationCheck).as("old duration >= 30 check should be gone").isZero();
 
-		for (String table : new String[]{"appointments", "business", "employees",
+		for (String table : new String[]{"appointments", "business", "business_schedule", "employees",
 				"employee_schedule", "reviews", "service_employees", "services", "time_off", "users"}) {
 			Integer exists = jdbcTemplate.queryForObject(
 					"select count(*) from information_schema.tables where table_name = ?",
