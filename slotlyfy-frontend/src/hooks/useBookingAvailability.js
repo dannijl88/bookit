@@ -8,6 +8,7 @@ import {
   findFirstAvailableDate,
   formatFirstAvailableNotice,
   normalizeTimeZone,
+  todayHasWorkingShift,
   weekdayKeyFromDateValue,
 } from '../lib/booking'
 import useBusinessClock from './useBusinessClock'
@@ -16,6 +17,8 @@ const DEFAULT_DAYS = 14
 const PAST_DATE_NOTICE =
   'La fecha elegida ya había pasado. Te mostramos la disponibilidad desde hoy.'
 const NEW_DAY_NOTICE = 'Ha cambiado el día. Te mostramos la disponibilidad de hoy.'
+const NO_SHIFT_ANY_DAY_NOTICE =
+  'Hoy no hay horas disponibles y no hemos encontrado huecos en los próximos días.'
 const NO_SLOTS_ANY_DAY_NOTICE =
   'Hoy ya no quedan horas y no hemos encontrado huecos en los próximos días.'
 const NO_WORKING_DAY_NOTICE =
@@ -164,6 +167,7 @@ export default function useBookingAvailability({
 
     autoJumpKeyRef.current = autoJumpKey
     autoJumpRunningRef.current = true
+    const todayHasShift = todayHasWorkingShift(today, workingDays)
     let cancelled = false
     setJumping(true)
 
@@ -184,9 +188,16 @@ export default function useBookingAvailability({
         if (cancelled) return
         if (result) {
           setDate(result.date)
-          setNotice(formatFirstAvailableNotice(result.date, result.slots[0], today))
+          setNotice(
+            formatFirstAvailableNotice(
+              result.date,
+              result.slots[0],
+              today,
+              todayHasShift,
+            ),
+          )
         } else {
-          setNotice(NO_SLOTS_ANY_DAY_NOTICE)
+          setNotice(todayHasShift ? NO_SLOTS_ANY_DAY_NOTICE : NO_SHIFT_ANY_DAY_NOTICE)
         }
       } catch (error) {
         if (cancelled) return

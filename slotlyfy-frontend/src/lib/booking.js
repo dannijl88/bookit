@@ -196,9 +196,28 @@ export async function findFirstAvailableDate({
   return null
 }
 
-export function formatFirstAvailableNotice(nextDate, firstSlot, today) {
+/**
+ * Indica si el profesional tiene turno hoy según sus días laborables.
+ * Sin datos de horario no se puede confirmar y devuelve false para no
+ * asegurar que hoy se ha quedado sin horas.
+ */
+export function todayHasWorkingShift(todayValue, workingDays) {
+  if (!workingDays || workingDays.size === 0) return false
+  const weekday = weekdayKeyFromDateValue(todayValue)
+  return Boolean(weekday) && workingDays.has(weekday)
+}
+
+export function formatFirstAvailableNotice(
+  nextDate,
+  firstSlot,
+  today,
+  todayHasShift = false,
+) {
   const tomorrow = addDaysToDateValue(today, 1)
   const dayLabel =
     nextDate === tomorrow ? 'mañana' : `el ${formatDateValueLong(nextDate)}`
-  return `Hoy ya no quedan horas. Primer hueco: ${dayLabel} a las ${slotToShortTime(firstSlot)}.`
+  const prefix = todayHasShift
+    ? 'Hoy ya no quedan horas.'
+    : 'Hoy no hay horas disponibles.'
+  return `${prefix} Primer hueco: ${dayLabel} a las ${slotToShortTime(firstSlot)}.`
 }

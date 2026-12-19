@@ -369,10 +369,10 @@ function BusinessSummary({ business, onUpdated }) {
           />
 
           <Select
-            label="Intervalo de inicio de citas"
+            label="Cada cuánto se ofrecen horas"
             value={details.slotStepMinutes}
             onChange={updateDetail('slotStepMinutes')}
-            hint="Cada cuántos minutos pueden empezar las citas. Con 15 se ofrecen las 09:00, 09:15, 09:30… Por defecto, 15 minutos."
+            hint="Cada cuántos minutos pueden empezar las citas. Con 15 se ofrecen las 09:00, 09:15, 09:30… Por ejemplo, un servicio de 30 minutos puede empezar cada 15 minutos. Por defecto, 15 minutos."
           >
             {SLOT_STEP_OPTIONS.map((value) => (
               <option key={value} value={value}>
@@ -386,27 +386,34 @@ function BusinessSummary({ business, onUpdated }) {
             )}
           </Select>
 
-          <Select
-            label="Margen entre citas"
-            value={details.appointmentMarginMinutes}
-            onChange={updateDetail('appointmentMarginMinutes')}
-            hint="Minutos libres después de cada cita antes de que empiece la siguiente. Con 0, la próxima puede empezar justo al terminar. Por defecto, 0 minutos."
-          >
-            {MARGIN_OPTIONS.map((value) => (
-              <option key={value} value={value}>
-                {value === '0' ? 'Sin margen (0 min)' : `${value} minutos`}
-              </option>
-            ))}
-            {!MARGIN_OPTIONS.includes(details.appointmentMarginMinutes) && (
-              <option value={details.appointmentMarginMinutes}>
-                {details.appointmentMarginMinutes} minutos (actual)
-              </option>
-            )}
-          </Select>
+          <details className="rounded-xl border border-slate-200 bg-slate-50/60">
+            <summary className="flex min-h-11 cursor-pointer items-center px-3.5 text-sm font-semibold text-slate-700">
+              Opciones avanzadas
+            </summary>
+            <div className="border-t border-slate-200 p-4">
+              <Select
+                label="Descanso entre citas"
+                value={details.appointmentMarginMinutes}
+                onChange={updateDetail('appointmentMarginMinutes')}
+                hint="Minutos libres después de cada cita antes de que empiece la siguiente. Con 0, la próxima puede empezar justo al terminar. Por ejemplo, con un servicio de 30 minutos y 10 de descanso, la siguiente puede empezar 40 minutos después. Por defecto, 0 minutos."
+              >
+                {MARGIN_OPTIONS.map((value) => (
+                  <option key={value} value={value}>
+                    {value === '0' ? 'Sin descanso (0 min)' : `${value} minutos`}
+                  </option>
+                ))}
+                {!MARGIN_OPTIONS.includes(details.appointmentMarginMinutes) && (
+                  <option value={details.appointmentMarginMinutes}>
+                    {details.appointmentMarginMinutes} minutos (actual)
+                  </option>
+                )}
+              </Select>
+            </div>
+          </details>
 
           <p className="text-xs leading-relaxed text-slate-500">
-            El intervalo decide cada cuánto pueden empezar las citas; el margen deja tiempo libre
-            entre una cita y la siguiente.
+            «Cada cuánto se ofrecen horas» decide cada cuánto pueden empezar las citas;
+            «Descanso entre citas» deja tiempo libre entre una cita y la siguiente.
           </p>
 
           <p className="text-xs text-slate-500">
@@ -442,15 +449,15 @@ function BusinessSummary({ business, onUpdated }) {
               }
             />
             <Detail
-              label="Intervalo de inicio de citas"
+              label="Cada cuánto se ofrecen horas"
               value={`${business.slotStepMinutes ?? 15} min`}
             />
             <Detail
-              label="Margen entre citas"
+              label="Descanso entre citas"
               value={
                 business.appointmentMarginMinutes
                   ? `${business.appointmentMarginMinutes} min`
-                  : 'Sin margen (0 min)'
+                  : 'Sin descanso (0 min)'
               }
             />
             <Detail label="Propietario" value={business.ownerName} />
@@ -691,10 +698,10 @@ function CreateBusinessForm({ onCreated }) {
           </Select>
 
           <Select
-            label="Intervalo de inicio de citas"
+            label="Cada cuánto se ofrecen horas"
             value={form.slotStepMinutes}
             onChange={update('slotStepMinutes')}
-            hint="Cada cuántos minutos pueden empezar las citas. Con 15 se ofrecen las 09:00, 09:15, 09:30… Por defecto, 15 minutos."
+            hint="Cada cuántos minutos pueden empezar las citas. Con 15 se ofrecen las 09:00, 09:15, 09:30… Por ejemplo, un servicio de 30 minutos puede empezar cada 15 minutos. Por defecto, 15 minutos."
           >
             {SLOT_STEP_OPTIONS.map((value) => (
               <option key={value} value={value}>
@@ -703,18 +710,25 @@ function CreateBusinessForm({ onCreated }) {
             ))}
           </Select>
 
-          <Select
-            label="Margen entre citas"
-            value={form.appointmentMarginMinutes}
-            onChange={update('appointmentMarginMinutes')}
-            hint="Minutos libres después de cada cita antes de que empiece la siguiente. Con 0, la próxima puede empezar justo al terminar. Por defecto, 0 minutos."
-          >
-            {MARGIN_OPTIONS.map((value) => (
-              <option key={value} value={value}>
-                {value === '0' ? 'Sin margen (0 min)' : `${value} minutos`}
-              </option>
-            ))}
-          </Select>
+          <details className="rounded-xl border border-slate-200 bg-slate-50/60">
+            <summary className="flex min-h-11 cursor-pointer items-center px-3.5 text-sm font-semibold text-slate-700">
+              Opciones avanzadas
+            </summary>
+            <div className="border-t border-slate-200 p-4">
+              <Select
+                label="Descanso entre citas"
+                value={form.appointmentMarginMinutes}
+                onChange={update('appointmentMarginMinutes')}
+                hint="Minutos libres después de cada cita antes de que empiece la siguiente. Con 0, la próxima puede empezar justo al terminar. Por ejemplo, con un servicio de 30 minutos y 10 de descanso, la siguiente puede empezar 40 minutos después. Por defecto, 0 minutos."
+              >
+                {MARGIN_OPTIONS.map((value) => (
+                  <option key={value} value={value}>
+                    {value === '0' ? 'Sin descanso (0 min)' : `${value} minutos`}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          </details>
 
           <Button type="submit" loading={submitting} size="lg">
             {submitting ? 'Creando…' : 'Crear negocio'}

@@ -23,6 +23,7 @@ import {
   isSlotPastInBusiness,
   normalizeTimeZone,
   timeInTimeZone,
+  todayHasWorkingShift,
   todayInTimeZone,
   weekdayKeyFromDateValue,
 } from '../src/lib/booking.js'
@@ -250,13 +251,27 @@ check('buildDayOptions empieza hoy y mantiene el orden de días', () => {
   assert.equal(options[1].isToday, false)
 })
 
-check('formatFirstAvailableNotice avisa con mañana o con la fecha larga', () => {
+check('formatFirstAvailableNotice distingue día sin turno de horas ya pasadas', () => {
   assert.equal(
-    formatFirstAvailableNotice('2026-12-19', '09:00', '2026-12-18'),
+    formatFirstAvailableNotice('2026-12-19', '09:00', '2026-12-18', true),
     'Hoy ya no quedan horas. Primer hueco: mañana a las 09:00.',
   )
-  const later = formatFirstAvailableNotice('2026-12-21', '16:30', '2026-12-18')
+  assert.equal(
+    formatFirstAvailableNotice('2026-12-19', '09:00', '2026-12-18', false),
+    'Hoy no hay horas disponibles. Primer hueco: mañana a las 09:00.',
+  )
+  const later = formatFirstAvailableNotice('2026-12-21', '16:30', '2026-12-18', true)
   assert.match(later, /^Hoy ya no quedan horas\. Primer hueco: el .* a las 16:30\.$/)
+  const laterNoShift = formatFirstAvailableNotice('2026-12-21', '16:30', '2026-12-18', false)
+  assert.match(laterNoShift, /^Hoy no hay horas disponibles\. Primer hueco: el .* a las 16:30\.$/)
+})
+
+check('todayHasWorkingShift solo confirma turno con horario conocido', () => {
+  // 2026-12-18 es viernes.
+  assert.equal(todayHasWorkingShift('2026-12-18', new Set(['FRIDAY'])), true)
+  assert.equal(todayHasWorkingShift('2026-12-18', new Set(['MONDAY'])), false)
+  assert.equal(todayHasWorkingShift('2026-12-18', null), false)
+  assert.equal(todayHasWorkingShift('2026-12-18', new Set()), false)
 })
 
 await checkAsync('findFirstAvailableDate nunca consulta días pasados ni sin turno', async () => {
