@@ -559,6 +559,33 @@ await check('updateService manda los campos editables por PATCH', async () => {
   assert.equal(updated.duration, 90)
 })
 
+await check('createService y updateService mandan employeeIds solo cuando se indican', async () => {
+  await ownerApi.createService({
+    businessId: 1,
+    name: 'Color',
+    description: 'Color completo',
+    price: 69,
+    duration: 120,
+    employeeIds: [9],
+  })
+  assert.deepEqual(last().body, {
+    name: 'Color',
+    description: 'Color completo',
+    price: 69,
+    duration: 120,
+    employeeIds: [9],
+  })
+
+  await ownerApi.updateService(4, {
+    name: 'Color actualizado',
+    description: 'Color completo',
+    price: 75,
+    duration: 90,
+    employeeIds: [9, 10],
+  })
+  assert.deepEqual(last().body.employeeIds, [9, 10])
+})
+
 await check('los ids de activación van en la URL, no en el body', async () => {
   await ownerApi.setEmployeeActive(9, true)
   assert.equal(last().path, '/api/employees/9/activate')

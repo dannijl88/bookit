@@ -79,6 +79,23 @@ export default function BookingModal({
     () => employees.find((item) => String(item.id) === String(employeeId)) || null,
     [employees, employeeId],
   )
+  // Solo se ofrecen los profesionales asociados al servicio elegido.
+  const offeringEmployees = useMemo(() => {
+    const ids = Array.isArray(service?.employeeIds)
+      ? new Set(service.employeeIds.map(String))
+      : null
+    return employees.filter(
+      (item) => item.active !== false && (!ids || ids.has(String(item.id))),
+    )
+  }, [employees, service])
+
+  useEffect(() => {
+    if (!employeeId) return
+    if (!offeringEmployees.some((item) => String(item.id) === String(employeeId))) {
+      setEmployeeId('')
+      setSlot('')
+    }
+  }, [offeringEmployees, employeeId])
 
   const employeeSchedules = useEmployeeSchedules(employeeId, { immediate: open })
   // Sin datos de horario no se atenúa nada: se conserva el comportamiento previo.
@@ -193,7 +210,17 @@ export default function BookingModal({
                 label="Servicio"
                 value={serviceId}
                 onChange={(event) => {
-                  setServiceId(event.target.value)
+                  const nextServiceId = event.target.value
+                  const nextService = services.find(
+                    (item) => String(item.id) === String(nextServiceId),
+                  )
+                  const offeredIds = Array.isArray(nextService?.employeeIds)
+                    ? new Set(nextService.employeeIds.map(String))
+                    : null
+                  if (employeeId && offeredIds && !offeredIds.has(String(employeeId))) {
+                    setEmployeeId('')
+                  }
+                  setServiceId(nextServiceId)
                   setSlot('')
                 }}
                 placeholder="Selecciona un servicio"
@@ -223,16 +250,18 @@ export default function BookingModal({
                 placeholder="Selecciona un profesional"
                 required
               >
-                {employees.map((item) => (
+                {offeringEmployees.map((item) => (
                   <option key={item.id} value={item.id}>
                     {item.name}
                   </option>
                 ))}
               </Select>
 
-              {employees.length === 0 && (
+              {offeringEmployees.length === 0 && (
                 <Alert tone="warning">
-                  Este negocio aún no tiene profesionales con los que reservar.
+                  {serviceId
+                    ? 'Este servicio todavía no tiene profesionales asignados.'
+                    : 'Este negocio aún no tiene profesionales con los que reservar.'}
                 </Alert>
               )}
 

@@ -5,6 +5,7 @@ import com.dani.bookit.entities.Business;
 import com.dani.bookit.entities.Employee;
 import com.dani.bookit.entities.EmployeeSchedule;
 import com.dani.bookit.entities.Role;
+import com.dani.bookit.entities.ServiceEmployee;
 import com.dani.bookit.entities.ServiceOffering;
 import com.dani.bookit.entities.Status;
 import com.dani.bookit.entities.User;
@@ -12,6 +13,7 @@ import com.dani.bookit.repositories.AppointmentRepository;
 import com.dani.bookit.repositories.BusinessRepository;
 import com.dani.bookit.repositories.EmployeeRepository;
 import com.dani.bookit.repositories.EmployeeScheduleRepository;
+import com.dani.bookit.repositories.ServiceEmployeeRepository;
 import com.dani.bookit.repositories.ServiceOfferingRepository;
 import com.dani.bookit.repositories.TimeOffRepository;
 import com.dani.bookit.repositories.UserRepository;
@@ -74,6 +76,8 @@ class ManualAppointmentControllerTest {
 	@Autowired
 	private ServiceOfferingRepository serviceOfferingRepository;
 	@Autowired
+	private ServiceEmployeeRepository serviceEmployeeRepository;
+	@Autowired
 	private EmployeeRepository employeeRepository;
 	@Autowired
 	private BusinessRepository businessRepository;
@@ -92,6 +96,7 @@ class ManualAppointmentControllerTest {
 		appointmentRepository.deleteAll();
 		timeOffRepository.deleteAll();
 		employeeScheduleRepository.deleteAll();
+		serviceEmployeeRepository.deleteAll();
 		serviceOfferingRepository.deleteAll();
 		employeeRepository.deleteAll();
 		businessRepository.deleteAll();
@@ -106,6 +111,7 @@ class ManualAppointmentControllerTest {
 		employee = employeeRepository.save(new Employee(null, "Ana", true, business, null));
 		service = serviceOfferingRepository.save(
 				new ServiceOffering(null, "Corte", "Corte clásico", 20.0, 60, true, business));
+		serviceEmployeeRepository.save(new ServiceEmployee(service, employee));
 
 		targetDay = LocalDate.now(clock).plusDays(2);
 		EmployeeSchedule schedule = new EmployeeSchedule();
@@ -217,6 +223,21 @@ class ManualAppointmentControllerTest {
 	}
 
 	@Test
+	void returns404WhenEmployeeDoesNotOfferTheService() throws Exception {
+		ServiceOffering otherService = serviceOfferingRepository.save(
+				new ServiceOffering(null, "Peinado", "Peinado eventos", 25.0, 30, true, business));
+
+		mockMvc.perform(post(manualUrl())
+						.header("Authorization", bearer(owner))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(bodyWithService(targetDay.atTime(10, 0), otherService.getId())))
+				.andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.code").value("SERVICE_NOT_OFFERED_BY_EMPLOYEE"));
+
+		assertThat(appointmentRepository.findAll()).isEmpty();
+	}
+
+	@Test
 	void returns409WhenNewAppointmentPartiallyOverlapsAnActiveOne() throws Exception {
 		appointmentRepository.save(new Appointment(null, targetDay.atTime(10, 0), null,
 				Status.CONFIRMED, null, service, employee, "Existente", "600999999", null, null));
@@ -243,12 +264,20 @@ class ManualAppointmentControllerTest {
 	}
 
 	private String bodyWithEmployee(LocalDateTime start, String email, Long employeeId) {
+		return bodyWithIds(start, email, employeeId, service.getId());
+	}
+
+	private String bodyWithService(LocalDateTime start, Long serviceId) {
+		return bodyWithIds(start, null, employee.getId(), serviceId);
+	}
+
+	private String bodyWithIds(LocalDateTime start, String email, Long employeeId, Long serviceId) {
 		String emailJson = email == null ? "null" : "\"" + email + "\"";
 		return String.format(
 				"{\"employeeId\":%d,\"serviceId\":%d,\"appointmentDateTime\":\"%s\","
 						+ "\"guestName\":\"María López\",\"guestPhone\":\"+34 600-123-456\","
 						+ "\"guestEmail\":%s}",
-				employeeId, service.getId(), start, emailJson);
+				employeeId, serviceId, start, emailJson);
 	}
 
 }

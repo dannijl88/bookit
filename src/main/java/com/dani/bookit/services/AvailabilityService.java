@@ -60,6 +60,11 @@ public class AvailabilityService {
             throw new ResourceNotFoundException("SERVICE_BUSINESS_MISMATCH",
                     "The service does not belong to the same business as the employee");
         }
+        if(!serviceOfferingRepository.existsServiceEmployee(
+                serviceOffering.getId(), employee.getId())){
+            throw new ResourceNotFoundException("SERVICE_NOT_OFFERED_BY_EMPLOYEE",
+                    "The employee does not offer the requested service");
+        }
 
         List<EmployeeSchedule> schedules = scheduleRepository.findByEmployeeAndDayOfWeek(employee, date.getDayOfWeek())
                 .stream()

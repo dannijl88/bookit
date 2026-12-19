@@ -36,6 +36,7 @@ public class DemoDataSeeder implements ApplicationRunner {
     private final EmployeeRepository employeeRepository;
     private final EmployeeScheduleRepository scheduleRepository;
     private final ServiceOfferingRepository serviceOfferingRepository;
+    private final ServiceEmployeeRepository serviceEmployeeRepository;
     private final AppointmentRepository appointmentRepository;
     private final ReviewRepository reviewRepository;
     private final PasswordEncoder passwordEncoder;
@@ -75,8 +76,16 @@ public class DemoDataSeeder implements ApplicationRunner {
                 "Corte clásico con lavado", 15.0, 30, true, business));
         ServiceOffering tinte = serviceOfferingRepository.save(new ServiceOffering(null, "Tinte",
                 "Coloración completa", 40.0, 60, true, business));
-        serviceOfferingRepository.save(new ServiceOffering(null, "Peinado",
+        ServiceOffering peinado = serviceOfferingRepository.save(new ServiceOffering(null, "Peinado",
                 "Peinado para eventos", 20.0, 45, true, business));
+
+        // V10 exige asociaciones explícitas servicio-empleado; los servicios de
+        // demo los ofrece todo el equipo.
+        for (ServiceOffering service : List.of(corte, tinte, peinado)) {
+            for (Employee employee : List.of(ana, luis)) {
+                serviceEmployeeRepository.save(new ServiceEmployee(service, employee));
+            }
+        }
 
         Appointment upcoming = new Appointment(null, LocalDate.now(clock).plusDays(1).atTime(10, 0),
                 null, Status.CONFIRMED, client, corte, ana, null, null, null, null);

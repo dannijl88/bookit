@@ -18,6 +18,7 @@ import com.dani.bookit.repositories.EmployeeScheduleRepository;
 import com.dani.bookit.repositories.ServiceOfferingRepository;
 import com.dani.bookit.repositories.TimeOffRepository;
 import com.dani.bookit.repositories.UserRepository;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InOrder;
@@ -42,8 +43,10 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -72,6 +75,12 @@ public class AppointmentServiceTest {
 
     @InjectMocks
     private AppointmentService appointmentService;
+
+    @BeforeEach
+    void allowServiceEmployeeByDefault() {
+        lenient().when(serviceOfferingRepository.existsServiceEmployee(any(), any()))
+                .thenReturn(true);
+    }
 
     private static final ZoneId ZONE = ZoneId.of("Europe/Madrid");
     private static final LocalDateTime NOW = LocalDateTime.of(2026, 5, 20, 10, 0);

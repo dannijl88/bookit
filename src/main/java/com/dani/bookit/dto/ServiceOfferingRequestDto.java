@@ -10,6 +10,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.util.List;
+
 @Getter @Setter
 @AllArgsConstructor
 @NoArgsConstructor
@@ -29,9 +31,20 @@ public class ServiceOfferingRequestDto {
     @Min(5)
     private Integer duration;
 
+    /**
+     * Empleados que ofrecen el servicio. En el alta, si es null se asocian
+     * todos los empleados del negocio; si viene vacio se rechaza.
+     */
+    private List<Long> employeeIds;
+
     @AssertTrue(message = "duration must be a multiple of 5 minutes")
     public boolean isDurationMultipleOfFive(){
         return duration == null || duration % 5 == 0;
+    }
+
+    /** Constructor historico (sin empleados) para pruebas existentes. */
+    public ServiceOfferingRequestDto(String name, String description, Double price, Integer duration) {
+        this(name, description, price, duration, null);
     }
 
 }

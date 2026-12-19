@@ -81,6 +81,11 @@ class FlywaySchemaValidationTest {
 				Integer.class);
 		assertThat(appliedV9).isEqualTo(1);
 
+		Integer appliedV10 = jdbcTemplate.queryForObject(
+				"select count(*) from flyway_schema_history where version = '10' and success = true",
+				Integer.class);
+		assertThat(appliedV10).isEqualTo(1);
+
 		Integer marginColumn = jdbcTemplate.queryForObject(
 				"select count(*) from information_schema.columns "
 						+ "where table_name = 'business' and column_name = 'appointment_margin_minutes' "
@@ -171,7 +176,7 @@ class FlywaySchemaValidationTest {
 		assertThat(oldDurationCheck).as("old duration >= 30 check should be gone").isZero();
 
 		for (String table : new String[]{"appointments", "business", "employees",
-				"employee_schedule", "reviews", "services", "time_off", "users"}) {
+				"employee_schedule", "reviews", "service_employees", "services", "time_off", "users"}) {
 			Integer exists = jdbcTemplate.queryForObject(
 					"select count(*) from information_schema.tables where table_name = ?",
 					Integer.class, table);

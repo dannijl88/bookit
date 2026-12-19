@@ -82,6 +82,26 @@ export default function ManualAppointmentModal({
     () => (employees.data || []).filter((item) => item.active !== false),
     [employees.data],
   )
+  const selectedService = useMemo(
+    () => serviceList.find((item) => String(item.id) === String(serviceId)),
+    [serviceList, serviceId],
+  )
+  // Solo se ofrecen los profesionales asociados al servicio elegido.
+  const offeredEmployeeList = useMemo(() => {
+    const ids = Array.isArray(selectedService?.employeeIds)
+      ? new Set(selectedService.employeeIds.map(String))
+      : null
+    return employeeList.filter((item) => !ids || ids.has(String(item.id)))
+  }, [employeeList, selectedService])
+
+  useEffect(() => {
+    if (!employeeId || !serviceId) return
+    if (!offeredEmployeeList.some((item) => String(item.id) === String(employeeId))) {
+      setEmployeeId('')
+      setSlot('')
+      setCustomTime('')
+    }
+  }, [offeredEmployeeList, employeeId, serviceId])
 
   const employeeSchedules = useEmployeeSchedules(employeeId, { immediate: open })
   // Sin datos de horario no se atenúa nada: se conserva el comportamiento previo.
@@ -122,7 +142,6 @@ export default function ManualAppointmentModal({
   }, [slot, date, slots, slotsLoading, slotsError])
 
   const chosenTime = customTime || slot
-  const selectedService = serviceList.find((item) => String(item.id) === String(serviceId))
   const selectedEmployee = employeeList.find((item) => String(item.id) === String(employeeId))
 
   const handleSubmit = async (event) => {
@@ -209,7 +228,17 @@ export default function ManualAppointmentModal({
             label="Servicio"
             value={serviceId}
             onChange={(event) => {
-              setServiceId(event.target.value)
+              const nextServiceId = event.target.value
+              const nextService = serviceList.find(
+                (item) => String(item.id) === String(nextServiceId),
+              )
+              const offeredIds = Array.isArray(nextService?.employeeIds)
+                ? new Set(nextService.employeeIds.map(String))
+                : null
+              if (employeeId && offeredIds && !offeredIds.has(String(employeeId))) {
+                setEmployeeId('')
+              }
+              setServiceId(nextServiceId)
               setSlot('')
               setCustomTime('')
             }}
@@ -238,7 +267,7 @@ export default function ManualAppointmentModal({
             required
             disabled={employees.loading}
           >
-            {employeeList.map((item) => (
+            {offeredEmployeeList.map((item) => (
               <option key={item.id} value={item.id}>
                 {item.name}
               </option>
@@ -252,6 +281,11 @@ export default function ManualAppointmentModal({
         )}
         {!employees.loading && employeeList.length === 0 && (
           <Alert tone="warning">Este negocio todavía no tiene profesionales activos.</Alert>
+        )}
+        {serviceId && employeeList.length > 0 && offeredEmployeeList.length === 0 && (
+          <Alert tone="warning">
+            Este servicio todavía no tiene profesionales asignados.
+          </Alert>
         )}
 
         <div>

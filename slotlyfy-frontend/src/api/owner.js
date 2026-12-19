@@ -41,21 +41,30 @@ export async function deleteSchedule(scheduleId) {
 /* ------------------------------ servicios -------------------------------- */
 
 /** POST /api/services?businessId= (id por query param). */
-export async function createService({ businessId, name, description, price, duration }) {
+/** POST /api/services?businessId= (id por query param). */
+export async function createService({
+  businessId,
+  name,
+  description,
+  price,
+  duration,
+  employeeIds,
+}) {
   const { data } = await http.post(
     '/api/services',
-    { name, description, price, duration },
+    { name, description, price, duration, ...(employeeIds ? { employeeIds } : {}) },
     { params: { businessId } },
   )
   return data
 }
 
-export async function updateService(serviceId, { name, description, price, duration }) {
+export async function updateService(serviceId, { name, description, price, duration, employeeIds }) {
   const { data } = await http.patch(`/api/services/${serviceId}`, {
     name,
     description,
     price,
     duration,
+    ...(employeeIds ? { employeeIds } : {}),
   })
   return data
 }

@@ -27,6 +27,7 @@ export default function OwnerServicesPage() {
   const toast = useToast()
 
   const [form, setForm] = useState(EMPTY)
+  const [employeeIds, setEmployeeIds] = useState(null)
   const [editingId, setEditingId] = useState(null)
   const [errors, setErrors] = useState({})
   const [formError, setFormError] = useState(null)
@@ -44,8 +45,17 @@ export default function OwnerServicesPage() {
     [business?.id],
     { immediate: Boolean(business) },
   )
+  const employees = useAsync(
+    () => (business ? businessApi.getBusinessEmployees(business.id) : Promise.resolve([])),
+    [business?.id],
+    { immediate: Boolean(business) },
+  )
 
   if (!business) return <EmptyBusinessState />
+
+  const employeeList = (employees.data || []).filter((item) => item.active !== false)
+  const selectedEmployeeIds =
+    employeeIds === null ? employeeList.map((item) => item.id) : employeeIds
 
   const list = services.data || []
   const listState = resolveListState({
@@ -62,6 +72,10 @@ export default function OwnerServicesPage() {
     const next = {}
     if (!form.name.trim()) next.name = 'Escribe el nombre del servicio.'
     if (!form.description.trim()) next.description = 'Describe el servicio.'
+
+    if (selectedEmployeeIds.length === 0) {
+      next.employeeIds = 'Elige al menos un profesional que ofrezca este servicio.'
+    }
 
     const price = Number(form.price)
     if (!form.price.trim()) next.price = 'Indica el precio.'
@@ -87,6 +101,7 @@ export default function OwnerServicesPage() {
       description: form.description.trim(),
       price: Number(form.price),
       duration: Number(form.duration),
+      employeeIds: selectedEmployeeIds.map(Number),
     }
 
     setSubmitting(true)
@@ -99,6 +114,7 @@ export default function OwnerServicesPage() {
         toast.success(`Servicio "${payload.name}" añadido.`)
       }
       setForm(EMPTY)
+      setEmployeeIds(null)
       setEditingId(null)
       setErrors({})
       services.reload()
@@ -124,6 +140,9 @@ export default function OwnerServicesPage() {
       price: service.price != null ? String(service.price) : '',
       duration: service.duration != null ? String(service.duration) : '',
     })
+    const activeIds = new Set(employeeList.map((item) => Number(item.id)))
+    const assigned = Array.isArray(service.employeeIds) ? service.employeeIds : []
+    setEmployeeIds(assigned.map(Number).filter((id) => activeIds.has(id)))
     setErrors({})
     setFormError(null)
   }
@@ -131,8 +150,17 @@ export default function OwnerServicesPage() {
   const cancelEdit = () => {
     setEditingId(null)
     setForm(EMPTY)
+    setEmployeeIds(null)
     setErrors({})
     setFormError(null)
+  }
+
+  const toggleEmployee = (employeeId) => {
+    const next = selectedEmployeeIds.includes(employeeId)
+      ? selectedEmployeeIds.filter((id) => id !== employeeId)
+      : [...selectedEmployeeIds, employeeId]
+    setEmployeeIds(next)
+    setErrors((current) => ({ ...current, employeeIds: undefined }))
   }
 
   const toggleActive = async (service) => {
@@ -276,10 +304,51 @@ export default function OwnerServicesPage() {
             />
           </div>
 
-          <p className="text-xs leading-relaxed text-slate-500">
-            El servicio queda disponible para todo el equipo. Asignarlo a profesionales concretos
-            todavía no está disponible en este backend.
-          </p>
+          <div>
+            <p className="mb-1.5 text-sm font-medium text-slate-700">
+              Profesionales que ofrecen este servicio <span className="text-rose-500">*</span>
+            </p>
+            {employees.errorMessage && (
+              <Alert tone="error" className="mb-2">
+                {employees.errorMessage}
+              </Alert>
+            )}
+            {employees.loading ? (
+              <p className="text-xs text-slate-500">Cargando equipo…</p>
+            ) : employeeList.length === 0 ? (
+              <Alert tone="warning">
+                Añade primero algún profesional en la pestaña Equipo para poder guardar el
+                servicio.
+              </Alert>
+            ) : (
+              <div className="space-y-1.5">
+                {employeeList.map((employee) => {
+                  const checked = selectedEmployeeIds.includes(employee.id)
+                  return (
+                    <label
+                      key={employee.id}
+                      className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-700 transition hover:border-brand-300 hover:bg-brand-50/50"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => toggleEmployee(employee.id)}
+                        className="h-5 w-5 shrink-0 rounded border-slate-300 accent-brand-600"
+                      />
+                      <span className="font-medium">{employee.name}</span>
+                    </label>
+                  )
+                })}
+              </div>
+            )}
+            {errors.employeeIds ? (
+              <p className="mt-1.5 text-xs font-medium text-rose-600">{errors.employeeIds}</p>
+            ) : (
+              <p className="mt-1.5 text-xs text-slate-500">
+                Solo estos profesionales podrán recibir citas de este servicio.
+              </p>
+            )}
+          </div>
 
           {editingId === null && (
             <div>
@@ -296,6 +365,7 @@ export default function OwnerServicesPage() {
                         price: preset.price,
                         duration: preset.duration,
                       })
+                      setEmployeeIds(null)
                       setErrors({})
                     }}
                     className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700"

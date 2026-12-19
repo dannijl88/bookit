@@ -4,11 +4,14 @@ import com.dani.bookit.dto.EmployeeRequestDto;
 import com.dani.bookit.dto.EmployeeResponseDto;
 import com.dani.bookit.entities.Business;
 import com.dani.bookit.entities.Employee;
+import com.dani.bookit.entities.ServiceEmployee;
 import com.dani.bookit.exceptions.AccessDeniedCustomException;
 import com.dani.bookit.exceptions.ResourceNotFoundException;
 import com.dani.bookit.mappers.EmployeeMapper;
 import com.dani.bookit.repositories.BusinessRepository;
 import com.dani.bookit.repositories.EmployeeRepository;
+import com.dani.bookit.repositories.ServiceEmployeeRepository;
+import com.dani.bookit.repositories.ServiceOfferingRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,6 +24,8 @@ public class EmployeeService {
 
     private final EmployeeRepository repository;
     private final BusinessRepository businessRepository;
+    private final ServiceOfferingRepository serviceOfferingRepository;
+    private final ServiceEmployeeRepository serviceEmployeeRepository;
 
     @Transactional
     public EmployeeResponseDto create(EmployeeRequestDto employeeRequestDto, Long businessId, Long userId){
@@ -31,6 +36,15 @@ public class EmployeeService {
         }
         Employee newEmployee = EmployeeMapper.toEntity(employeeRequestDto, business);
         repository.save(newEmployee);
+        // Un profesional nuevo ofrece por defecto todos los servicios ya creados
+        // del negocio; el propietario puede quitarle alguno editando el servicio.
+        List<ServiceEmployee> associations = serviceOfferingRepository.findByBusiness(business)
+                .stream()
+                .map(service -> new ServiceEmployee(service, newEmployee))
+                .toList();
+        if (!associations.isEmpty()) {
+            serviceEmployeeRepository.saveAll(associations);
+        }
         return EmployeeMapper.toEmployeeResponse(newEmployee);
     }
 

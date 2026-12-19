@@ -7,6 +7,7 @@ import com.dani.bookit.repositories.EmployeeRepository;
 import com.dani.bookit.repositories.EmployeeScheduleRepository;
 import com.dani.bookit.repositories.ServiceOfferingRepository;
 import com.dani.bookit.repositories.TimeOffRepository;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -25,6 +26,8 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -40,6 +43,12 @@ public class AvailabilityServiceTest {
     private AppointmentRepository appointmentRepository;
     @Mock
     private TimeOffRepository timeOffRepository;
+
+    @BeforeEach
+    void allowServiceEmployeeByDefault() {
+        lenient().when(serviceOfferingRepository.existsServiceEmployee(any(), any()))
+                .thenReturn(true);
+    }
 
     private static final ZoneId ZONE = ZoneId.of("Europe/Madrid");
     private static final LocalDate TODAY = LocalDate.of(2026, 5, 20);
@@ -385,6 +394,24 @@ public class AvailabilityServiceTest {
         assertThatThrownBy(() -> availabilityService.getAvailableSlots(1L, 1L, date))
                 .isInstanceOf(ResourceNotFoundException.class)
                 .hasMessageContaining("Employee is not active");
+
+    }
+
+    @Test
+    void throws_whenEmployeeDoesNotOfferTheService(){
+
+        Business business = business(1L);
+        Employee employee = employee(business);
+        ServiceOffering serviceOffering = serviceOffering(business, 60);
+        LocalDate date = TODAY.plusDays(1);
+
+        when(employeeRepository.findById(1L)).thenReturn(Optional.of(employee));
+        when(serviceOfferingRepository.findById(1L)).thenReturn(Optional.of(serviceOffering));
+        when(serviceOfferingRepository.existsServiceEmployee(any(), any())).thenReturn(false);
+
+        assertThatThrownBy(() -> availabilityService.getAvailableSlots(1L, 1L, date))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .hasMessageContaining("does not offer");
 
     }
 

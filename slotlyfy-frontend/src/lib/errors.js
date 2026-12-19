@@ -31,6 +31,8 @@ const CODE_MESSAGES = {
   BUSINESS_NOT_FOUND: 'No encontramos ese negocio.',
   BUSINESS_INACTIVE: 'Ese negocio no está disponible ahora mismo.',
   SERVICE_BUSINESS_MISMATCH: 'Ese servicio no pertenece al negocio del profesional.',
+  SERVICE_NOT_OFFERED_BY_EMPLOYEE: 'Ese profesional no ofrece el servicio elegido.',
+  SERVICE_EMPLOYEES_REQUIRED: 'Elige al menos un profesional que ofrezca este servicio.',
   SCHEDULE_OVERLAP: 'Ese tramo se solapa con un horario que ya existe.',
   INVALID_SCHEDULE_RANGE: 'La hora de fin debe ser posterior a la hora de inicio.',
   INVALID_BUSINESS_SETTINGS: 'Revisa los ajustes de la agenda: hay un valor no permitido.',

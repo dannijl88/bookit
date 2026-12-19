@@ -5,6 +5,9 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.util.ArrayList;
+import java.util.List;
+
 @Setter @Getter
 @NoArgsConstructor
 @AllArgsConstructor
@@ -18,5 +21,7 @@ public class ServiceOfferingResponseDto {
     private Long businessId;
     private String businessName;
     private Boolean active;
+    /** Empleados que ofrecen este servicio (al menos uno en servicios nuevos). */
+    private List<Long> employeeIds = new ArrayList<>();
 
 }
