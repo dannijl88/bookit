@@ -5,6 +5,7 @@ import { businessApi, ownerApi } from '../../api'
 import useAsync from '../../hooks/useAsync'
 import { DAYS_OF_WEEK, getCategoryMeta } from '../../lib/domain'
 import { formatDuration, formatPrice, slotToShortTime } from '../../lib/format'
+import { formatPhoneDisplay } from '../../lib/phone'
 import {
   formatBusinessHoursSummary,
   shiftsForDay,
@@ -159,7 +160,7 @@ export default function BusinessDetailPage() {
               <dt className="text-xs font-medium tracking-wide text-slate-500 uppercase">
                 Teléfono
               </dt>
-              <dd className="mt-1 font-medium text-slate-900">{business.phone}</dd>
+              <dd className="mt-1 font-medium text-slate-900">{formatPhoneDisplay(business.phone)}</dd>
             </div>
             <div>
               <dt className="text-xs font-medium tracking-wide text-slate-500 uppercase">

@@ -85,7 +85,7 @@ public class Appointment {
                 guestName, guestPhone, guestEmail, privacyConsentAt, null, null, null);
     }
 
-    /** El telefono del invitado se guarda siempre normalizado. */
+    /** El telefono del invitado se guarda siempre normalizado en formato internacional. */
     public void setGuestPhone(String guestPhone) {
         this.guestPhone = PhoneNormalizer.normalize(guestPhone);
     }

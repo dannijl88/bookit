@@ -13,6 +13,7 @@ import com.dani.bookit.exceptions.ResourceNotFoundException;
 import com.dani.bookit.exceptions.ScheduleOverlapException;
 import com.dani.bookit.mappers.AppointmentMapper;
 import com.dani.bookit.repositories.*;
+import com.dani.bookit.util.PhoneNormalizer;
 import lombok.RequiredArgsConstructor;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
@@ -106,6 +107,7 @@ public class AppointmentService {
         if(!business.getOwner().getId().equals(userId)){
             throw new AccessDeniedCustomException("ACCESS_DENIED", "You don't have permission");
         }
+        String normalizedGuestPhone = PhoneNormalizer.normalizeOrThrow(dto.getGuestPhone());
 
         LocalDateTime start = dto.getAppointmentDateTime();
         if(!start.isAfter(LocalDateTime.now(clock))){
@@ -131,7 +133,7 @@ public class AppointmentService {
         appointment.setServiceOffering(offer.serviceOffering());
         appointment.setStatus(Status.CONFIRMED);
         appointment.setGuestName(dto.getGuestName().trim());
-        appointment.setGuestPhone(dto.getGuestPhone());
+        appointment.setGuestPhone(normalizedGuestPhone);
         appointment.setGuestEmail(normalizeEmail(dto.getGuestEmail()));
         AppointmentMapper.snapshotService(appointment, offer.serviceOffering());
         repository.save(appointment);

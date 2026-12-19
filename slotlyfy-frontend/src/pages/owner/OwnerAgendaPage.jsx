@@ -4,6 +4,7 @@ import { appointmentApi, businessApi } from '../../api'
 import useAsync from '../../hooks/useAsync'
 import { useToast } from '../../hooks/useToast'
 import { extractApiError } from '../../lib/errors'
+import { formatPhoneDisplay, normalizePhone, phoneHref } from '../../lib/phone'
 import { resolveListState } from '../../lib/viewState'
 import {
   addDays,
@@ -66,9 +67,12 @@ function endTime(start, duration) {
  * quita espacios, guiones y +34; aquí añadimos el 34 si falta.
  */
 function whatsappUrl(phone) {
-  const digits = String(phone || '').replace(/\D/g, '')
+  const normalized = normalizePhone(phone)
+  const digits = String(normalized || phone || '').replace(/\D/g, '')
   if (!digits) return null
-  return `https://wa.me/${digits.length === 9 ? `34${digits}` : digits}`
+  return `https://wa.me/${
+    normalized ? digits : digits.length === 9 ? `34${digits}` : digits
+  }`
 }
 
 /** `YYYY-MM-DD` a texto largo sin depender de la zona del navegador. */
@@ -241,10 +245,10 @@ export default function OwnerAgendaPage() {
           <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
             {call && (
               <a
-                href={`tel:${call}`}
+                href={`tel:${phoneHref(call)}`}
                 className="inline-flex min-h-9 items-center rounded-lg px-2.5 text-sm font-semibold text-brand-700 transition hover:bg-brand-50"
               >
-                {call}
+                {formatPhoneDisplay(call)}
               </a>
             )}
             {whatsapp && (
@@ -451,7 +455,7 @@ export default function OwnerAgendaPage() {
                 }`}
               />
               <Detail label="Nombre" value={selected.clientName} />
-              <Detail label="Teléfono" value={selected.clientPhone || 'Sin teléfono'} />
+              <Detail label="Teléfono" value={formatPhoneDisplay(selected.clientPhone) || 'Sin teléfono'} />
               {selected.clientEmail && (
                 <Detail label="Email" value={selected.clientEmail} className="sm:col-span-2" />
               )}
@@ -461,7 +465,7 @@ export default function OwnerAgendaPage() {
               <div className="flex flex-wrap gap-2">
                 {selected.clientPhone && (
                   <a
-                    href={`tel:${selected.clientPhone}`}
+                    href={`tel:${phoneHref(selected.clientPhone)}`}
                     className="inline-flex min-h-10 items-center rounded-xl bg-brand-50 px-3.5 text-sm font-semibold text-brand-700 transition hover:bg-brand-100"
                   >
                     Llamar

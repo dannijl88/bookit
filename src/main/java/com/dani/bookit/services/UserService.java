@@ -9,6 +9,7 @@ import com.dani.bookit.exceptions.ResourceAlreadyInUseException;
 import com.dani.bookit.exceptions.ResourceNotFoundException;
 import com.dani.bookit.mappers.UserMapper;
 import com.dani.bookit.repositories.UserRepository;
+import com.dani.bookit.util.PhoneNormalizer;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -32,7 +33,9 @@ public class UserService {
         if (role != Role.CLIENT && role != Role.BUSINESS_OWNER) {
             throw new AccessDeniedCustomException("ROLE_NOT_ALLOWED", "Role not allowed for registration");
         }
+        String normalizedPhone = PhoneNormalizer.normalizeOrThrow(dto.getPhone());
         User newUser = UserMapper.toEntity(dto);
+        newUser.setPhone(normalizedPhone);
         newUser.setPassword(passwordEncoder.encode(newUser.getPassword()));
         newUser.setRole(role);
 

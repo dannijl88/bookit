@@ -34,6 +34,17 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
+    void mapsInvalidPhoneTo400WithCode(){
+        ResponseEntity<ApiErrorResponse> response = handler.handleInvalidPhone(
+                new InvalidPhoneException("Invalid phone"));
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(response.getBody()).isNotNull();
+        assertThat(response.getBody().getCode()).isEqualTo("INVALID_PHONE");
+        assertThat(response.getBody().getMessage()).isEqualTo("Invalid phone");
+    }
+
+    @Test
     void mapsDataIntegrityViolationTo409Conflict(){
         ResponseEntity<ApiErrorResponse> response = handler.handleDataIntegrity(
                 new DataIntegrityViolationException("duplicate slug"));

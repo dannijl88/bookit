@@ -133,7 +133,7 @@ class ManualAppointmentControllerTest {
 				.andExpect(status().isCreated())
 				.andExpect(jsonPath("$.status").value("CONFIRMED"))
 				.andExpect(jsonPath("$.clientName").value("María López"))
-				.andExpect(jsonPath("$.clientPhone").value("600123456"))
+				.andExpect(jsonPath("$.clientPhone").value("+34600123456"))
 				.andExpect(jsonPath("$.clientEmail").value("maria@example.com"));
 
 		List<Appointment> saved = appointmentRepository.findAll();
@@ -142,8 +142,23 @@ class ManualAppointmentControllerTest {
 		assertThat(appointment.getStatus()).isEqualTo(Status.CONFIRMED);
 		assertThat(appointment.getClient()).isNull();
 		assertThat(appointment.getGuestName()).isEqualTo("María López");
-		assertThat(appointment.getGuestPhone()).isEqualTo("600123456");
+		assertThat(appointment.getGuestPhone()).isEqualTo("+34600123456");
 		assertThat(appointment.getGuestEmail()).isEqualTo("maria@example.com");
+	}
+
+	@Test
+	void rejectsInvalidGuestPhoneWithStableCode() throws Exception {
+		LocalDateTime start = targetDay.atTime(10, 0);
+		String invalidBody = body(start, null).replace("+34 600-123-456", "600 CALL 456");
+
+		mockMvc.perform(post(manualUrl())
+						.header("Authorization", bearer(owner))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(invalidBody))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("INVALID_PHONE"));
+
+		assertThat(appointmentRepository.findAll()).isEmpty();
 	}
 
 	@Test

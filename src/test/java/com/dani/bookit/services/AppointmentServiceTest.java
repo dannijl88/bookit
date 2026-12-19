@@ -9,6 +9,7 @@ import com.dani.bookit.events.EmailNotificationEvent;
 import com.dani.bookit.exceptions.AccessDeniedCustomException;
 import com.dani.bookit.exceptions.InvalidAppointmentDateTimeException;
 import com.dani.bookit.exceptions.InvalidAppointmentStatusException;
+import com.dani.bookit.exceptions.InvalidPhoneException;
 import com.dani.bookit.exceptions.ResourceNotFoundException;
 import com.dani.bookit.exceptions.ScheduleOverlapException;
 import com.dani.bookit.repositories.AppointmentRepository;
@@ -469,7 +470,7 @@ public class AppointmentServiceTest {
 
         AppointmentResponseDto dto = result.getContent().get(0);
         assertThat(dto.getClientName()).isEqualTo("Invitada");
-        assertThat(dto.getClientPhone()).isEqualTo("600222333");
+        assertThat(dto.getClientPhone()).isEqualTo("+34600222333");
         assertThat(dto.getClientEmail()).isEqualTo("guest@mail.com");
     }
 
@@ -514,7 +515,7 @@ public class AppointmentServiceTest {
 
         assertThat(result.getStatus()).isEqualTo(Status.CONFIRMED);
         assertThat(result.getClientName()).isEqualTo("Invitada");
-        assertThat(result.getClientPhone()).isEqualTo("600222333");
+        assertThat(result.getClientPhone()).isEqualTo("+34600222333");
         assertThat(result.getClientEmail()).isEqualTo("guest@mail.com");
 
         ArgumentCaptor<Appointment> captor = ArgumentCaptor.forClass(Appointment.class);
@@ -523,7 +524,7 @@ public class AppointmentServiceTest {
         assertThat(saved.getClient()).isNull();
         assertThat(saved.getStatus()).isEqualTo(Status.CONFIRMED);
         assertThat(saved.getGuestName()).isEqualTo("Invitada");
-        assertThat(saved.getGuestPhone()).isEqualTo("600222333");
+        assertThat(saved.getGuestPhone()).isEqualTo("+34600222333");
         assertThat(saved.getGuestEmail()).isEqualTo("guest@mail.com");
         assertThat(saved.getAppointmentDatetime()).isEqualTo(start);
 
@@ -534,6 +535,21 @@ public class AppointmentServiceTest {
         // 10:35 no es múltiplo del paso 30: la cita manual no está limitada a
         // la lista de huecos sugeridos y no la consulta.
         verify(availabilityService, never()).getAvailableSlots(any(), any(), any());
+    }
+
+    @Test
+    void createManual_rejectsInvalidGuestPhoneWithInvalidPhoneCode(){
+        Business business = business(1L);
+        when(businessRepository.findById(1L)).thenReturn(Optional.of(business));
+        ManualAppointmentRequestDto dto = new ManualAppointmentRequestDto(
+                2L, 3L, SLOT, "Invitada", "600 CALL 222", null);
+
+        assertThatThrownBy(() -> appointmentService.createManual(1L, dto, 1L))
+                .isInstanceOf(InvalidPhoneException.class)
+                .hasFieldOrPropertyWithValue("code", "INVALID_PHONE");
+
+        verify(employeeRepository, never()).findByIdForUpdate(any());
+        verify(repository, never()).save(any());
     }
 
     @Test

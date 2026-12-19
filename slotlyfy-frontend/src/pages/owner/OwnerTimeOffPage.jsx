@@ -4,6 +4,7 @@ import { appointmentApi, businessApi, ownerApi } from '../../api'
 import useAsync from '../../hooks/useAsync'
 import { useToast } from '../../hooks/useToast'
 import { extractApiError } from '../../lib/errors'
+import { formatPhoneDisplay } from '../../lib/phone'
 import { resolveListState } from '../../lib/viewState'
 import {
   addDays,
@@ -474,7 +475,9 @@ export default function OwnerTimeOffPage() {
                     </p>
                     <p className="mt-0.5 text-xs text-slate-500">
                       con {appointment.employeeName}
-                      {appointment.clientPhone ? ` · ${appointment.clientPhone}` : ''}
+                      {appointment.clientPhone
+                        ? ` · ${formatPhoneDisplay(appointment.clientPhone)}`
+                        : ''}
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">

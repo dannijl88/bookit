@@ -5,6 +5,7 @@ import { appointmentApi, businessApi } from '../../api'
 import useAsync from '../../hooks/useAsync'
 import { useToast } from '../../hooks/useToast'
 import { extractApiError } from '../../lib/errors'
+import { formatPhoneDisplay, phoneHref } from '../../lib/phone'
 import { resolveListState } from '../../lib/viewState'
 import { APPOINTMENT_STATUSES, STATUS_META, statusMeta } from '../../lib/domain'
 import { Card, StatusBadge } from '../../components/ui/Card'
@@ -182,10 +183,10 @@ export default function OwnerAppointmentsPage() {
                     <p className="mt-0.5 text-xs text-slate-500">
                       {appointment.clientPhone && (
                         <a
-                          href={`tel:${appointment.clientPhone}`}
+                          href={`tel:${phoneHref(appointment.clientPhone)}`}
                           className="hover:text-brand-700"
                         >
-                          {appointment.clientPhone}
+                          {formatPhoneDisplay(appointment.clientPhone)}
                         </a>
                       )}
                       {appointment.clientPhone && appointment.clientEmail ? ' · ' : ''}

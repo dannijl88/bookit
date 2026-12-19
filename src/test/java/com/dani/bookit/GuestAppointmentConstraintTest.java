@@ -83,7 +83,7 @@ class GuestAppointmentConstraintTest {
 				appointment(null, "Invitada", "+34 600-222-333", null));
 
 		assertThat(saved.getId()).isNotNull();
-		assertThat(saved.getGuestPhone()).isEqualTo("600222333");
+		assertThat(saved.getGuestPhone()).isEqualTo("+34600222333");
 		assertThat(saved.getPrivacyConsentAt()).isNull();
 	}
 
@@ -95,7 +95,7 @@ class GuestAppointmentConstraintTest {
 
 		Appointment reloaded = appointmentRepository.findById(saved.getId()).orElseThrow();
 
-		assertThat(reloaded.getGuestPhone()).isEqualTo("600222333");
+		assertThat(reloaded.getGuestPhone()).isEqualTo("+34600222333");
 	}
 
 	@Test

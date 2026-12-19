@@ -644,6 +644,12 @@ await check('extractApiError traduce los mensajes del backend', () => {
   // Errores estructurados: manda el código estable y nunca el texto técnico.
   assert.equal(
     extractApiError(
+      plain(400, { code: 'INVALID_PHONE', message: 'Phone must be valid' }),
+    ),
+    'El teléfono no es válido. Escribe 9 dígitos españoles (empieza por 6, 7, 8 o 9) o un número internacional que empiece por +.',
+  )
+  assert.equal(
+    extractApiError(
       plain(400, {
         code: 'INVALID_SERVICE_DURATION',
         message: 'Service duration must be a multiple of 5 minutes and at least 5',

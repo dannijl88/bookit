@@ -21,6 +21,7 @@ import com.dani.bookit.repositories.BusinessScheduleRepository;
 import com.dani.bookit.repositories.EmployeeRepository;
 import com.dani.bookit.repositories.ServiceOfferingRepository;
 import com.dani.bookit.repositories.UserRepository;
+import com.dani.bookit.util.PhoneNormalizer;
 import lombok.RequiredArgsConstructor;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
@@ -70,7 +71,9 @@ public class BusinessService {
          User user = userRepository.findById(ownerId).orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + ownerId));
 
          validateRequiredText(dto);
+         String normalizedPhone = PhoneNormalizer.normalizeOrThrow(dto.getPhone());
          Business newBusiness = BusinessMapper.toEntity(dto, user);
+         newBusiness.setPhone(normalizedPhone);
          applyScheduleSettings(newBusiness, dto, true);
          if (dto.getSlug() != null && !dto.getSlug().isBlank()) {
              newBusiness.setSlug(validateExplicitSlug(dto.getSlug(), null));
@@ -147,7 +150,7 @@ public class BusinessService {
         }
         validateRequiredText(dto);
         business.setName(dto.getName());
-        business.setPhone(dto.getPhone());
+        applyPhone(business, dto.getPhone());
         business.setCategory(dto.getCategory());
         business.setAddress(dto.getAddress());
         if (dto.getOpeningHours() != null) {
@@ -252,6 +255,20 @@ public class BusinessService {
                 ? List.of()
                 : BusinessScheduleMapper.toResponseList(shifts);
         return BusinessMapper.toResponseDto(business, appZoneId, dtos);
+    }
+
+    /**
+     * Normaliza y valida el telefono al guardar. Si el propietario no cambia el
+     * telefono (por ejemplo al renombrar el negocio o editar el enlace), se
+     * conserva el valor guardado tal cual, incluidos telefonos legados.
+     */
+    private void applyPhone(Business business, String submittedPhone) {
+        String existing = business.getPhone();
+        if (existing != null && submittedPhone != null
+                && submittedPhone.trim().equals(existing.trim())) {
+            return;
+        }
+        business.setPhone(PhoneNormalizer.normalizeOrThrow(submittedPhone));
     }
 
     private void validateRequiredText(BusinessRequestDto dto) {

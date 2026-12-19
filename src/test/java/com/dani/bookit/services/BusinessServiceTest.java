@@ -10,6 +10,7 @@ import com.dani.bookit.entities.ServiceOffering;
 import com.dani.bookit.entities.User;
 import com.dani.bookit.exceptions.AccessDeniedCustomException;
 import com.dani.bookit.exceptions.InvalidBusinessSettingsException;
+import com.dani.bookit.exceptions.InvalidPhoneException;
 import com.dani.bookit.exceptions.InvalidSlugException;
 import com.dani.bookit.exceptions.ResourceAlreadyInUseException;
 import com.dani.bookit.exceptions.ResourceNotFoundException;
@@ -322,7 +323,7 @@ public class BusinessServiceTest {
 
         assertThat(result.getName()).isEqualTo("Nuevo nombre");
         assertThat(result.getAddress()).isEqualTo("Calle Nueva 3");
-        assertThat(result.getPhone()).isEqualTo("910111222");
+        assertThat(result.getPhone()).isEqualTo("+34910111222");
         assertThat(result.getOpeningHours()).isEqualTo("10:00-19:00");
         assertThat(result.getSlotStepMinutes()).isEqualTo(30);
         assertThat(result.getAppointmentMarginMinutes()).isEqualTo(10);
@@ -431,6 +432,33 @@ public class BusinessServiceTest {
     }
 
     @Test
+    void create_normalizesValidPhoneAndRejectsInvalidPhone() {
+        when(userRepository.findById(1L)).thenReturn(Optional.of(owner()));
+        when(repository.existsBySlug(anyString())).thenReturn(false);
+
+        BusinessRequestDto valid = new BusinessRequestDto(
+                "Studio Bella", "Calle Mayor 1", "910 111 222", "Peluquería",
+                "09:00-18:00", 15, 0, null);
+        BusinessResponseDto created = businessService.create(valid, 1L);
+
+        assertThat(created.getPhone()).isEqualTo("+34910111222");
+        ArgumentCaptor<Business> saved = ArgumentCaptor.forClass(Business.class);
+        verify(repository).save(saved.capture());
+        assertThat(saved.getValue().getPhone()).isEqualTo("+34910111222");
+
+        for (String invalid : new String[]{"910 111 222 A", "910111", "000000000", "+1234567"}) {
+            BusinessRequestDto dto = new BusinessRequestDto(
+                    "Studio Bella", "Calle Mayor 1", invalid, "Peluquería",
+                    "09:00-18:00", 15, 0, null);
+            assertThatThrownBy(() -> businessService.create(dto, 1L))
+                    .as("telefono %s", invalid)
+                    .isInstanceOf(InvalidPhoneException.class)
+                    .hasFieldOrPropertyWithValue("code", "INVALID_PHONE");
+        }
+        verify(repository).save(saved.getValue());
+    }
+
+    @Test
     void create_withStructuredShifts_savesSplitHoursAndUsesSummaryFallback() {
         when(userRepository.findById(1L)).thenReturn(Optional.of(owner()));
         when(repository.existsBySlug(anyString())).thenReturn(false);
@@ -529,6 +557,29 @@ public class BusinessServiceTest {
         BusinessResponseDto fallback = businessService.update(clearShifts, 1L, 1L);
         assertThat(fallback.getShifts()).isEmpty();
         assertThat(fallback.getOpeningHours()).isEqualTo("09:00-19:00");
+    }
+
+    @Test
+    void update_rejectsInvalidChangedPhoneAndPreservesLegacyInvalidPhoneUnchanged() {
+        Business business = business(1L);
+        business.setPhone("600 ABC 111");
+        when(repository.findById(1L)).thenReturn(Optional.of(business));
+
+        BusinessRequestDto invalid = new BusinessRequestDto(
+                "Studio", "Calle 1", "600 12", "Peluquería",
+                "09:00-18:00", 15, 0, null);
+        assertThatThrownBy(() -> businessService.update(invalid, 1L, 1L))
+                .isInstanceOf(InvalidPhoneException.class)
+                .hasFieldOrPropertyWithValue("code", "INVALID_PHONE");
+        verify(repository, never()).save(any());
+
+        BusinessRequestDto unchanged = new BusinessRequestDto(
+                "Studio", "Calle 1", " 600 ABC 111 ", "Peluquería",
+                "09:00-18:00", 15, 0, null);
+        BusinessResponseDto result = businessService.update(unchanged, 1L, 1L);
+
+        assertThat(result.getPhone()).isEqualTo("600 ABC 111");
+        verify(repository).save(business);
     }
 
     @Test

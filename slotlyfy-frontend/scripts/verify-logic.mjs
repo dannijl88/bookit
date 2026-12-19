@@ -44,6 +44,14 @@ import {
   validateBusinessShifts,
 } from '../src/lib/businessHours.js'
 import { resolveListState, resolvePanelState } from '../src/lib/viewState.js'
+import {
+  PHONE_FORMAT_ERROR,
+  formatPhoneDisplay,
+  isValidPhone,
+  normalizePhone,
+  phoneHref,
+  validatePhone,
+} from '../src/lib/phone.js'
 
 let checks = 0
 const check = (label, fn) => {
@@ -437,6 +445,60 @@ check('resolvePanelState bloquea el panel hasta resolver carga y error', () => {
   assert.equal(resolvePanelState({ loading: true, error: true }), 'loading')
   assert.equal(resolvePanelState({ loading: false, error: true }), 'error')
   assert.equal(resolvePanelState({ loading: false, error: false }), 'ready')
+})
+
+console.log('phone.js')
+
+check('normalizePhone acepta españoles con o sin prefijo y tolera separadores', () => {
+  assert.equal(normalizePhone('600 123 456'), '+34600123456')
+  assert.equal(normalizePhone('600-123-456'), '+34600123456')
+  assert.equal(normalizePhone('600.123.456'), '+34600123456')
+  assert.equal(normalizePhone('+34 600 123 456'), '+34600123456')
+  assert.equal(normalizePhone('0034 600 123 456'), '+34600123456')
+  assert.equal(normalizePhone('711223344'), '+34711223344')
+  assert.equal(normalizePhone('812345678'), '+34812345678')
+  assert.equal(normalizePhone('912345678'), '+34912345678')
+})
+
+check('normalizePhone acepta internacionales de 8 a 15 dígitos y rechaza el resto', () => {
+  assert.equal(normalizePhone('+1 555-0100'), '+15550100')
+  assert.equal(normalizePhone('+44 20.7946.0958'), '+442079460958')
+  assert.equal(normalizePhone('+123456789012345'), '+123456789012345')
+  for (const invalid of [
+    '60012345a',
+    '+1 555 CALL',
+    '600/123/456',
+    '(600) 123 456',
+    '60012345',
+    '6001234567',
+    '123456789',
+    '+1234567',
+    '+1234567890123456',
+    '0044 20 7946 0958',
+    '0034 600 123',
+  ]) {
+    assert.equal(normalizePhone(invalid), null, `debe rechazar ${invalid}`)
+    assert.equal(isValidPhone(invalid), false)
+  }
+})
+
+check('validatePhone devuelve mensajes claros en español', () => {
+  assert.equal(validatePhone('600 123 456'), null)
+  assert.equal(validatePhone('+44 20 7946 0958'), null)
+  assert.equal(validatePhone('   '), 'Escribe un teléfono de contacto.')
+  assert.equal(validatePhone('', 'Escribe el teléfono del cliente.'), 'Escribe el teléfono del cliente.')
+  assert.equal(validatePhone('600 CALL 456'), PHONE_FORMAT_ERROR)
+})
+
+check('formatPhoneDisplay da formato legible y conserva teléfonos antiguos inválidos', () => {
+  assert.equal(formatPhoneDisplay('+34600123456'), '+34 600 123 456')
+  assert.equal(formatPhoneDisplay('600123456'), '+34 600 123 456')
+  assert.equal(formatPhoneDisplay('+34600123456'), '+34 600 123 456')
+  assert.equal(formatPhoneDisplay('+442079460958'), '+442079460958')
+  assert.equal(formatPhoneDisplay('600 ABC 111'), '600 ABC 111')
+  assert.equal(formatPhoneDisplay(null), '')
+  assert.equal(phoneHref('600 123 456'), '+34600123456')
+  assert.equal(phoneHref('600 ABC 111'), '600 ABC 111')
 })
 
 console.log(`\n${checks} comprobaciones correctas.`)

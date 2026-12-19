@@ -71,6 +71,11 @@ public class GlobalExceptionHandler {
         return error(HttpStatus.BAD_REQUEST, ex.getCode(), ex.getMessage());
     }
 
+    @ExceptionHandler(InvalidPhoneException.class)
+    public ResponseEntity<ApiErrorResponse> handleInvalidPhone(InvalidPhoneException ex){
+        return error(HttpStatus.BAD_REQUEST, ex.getCode(), ex.getMessage());
+    }
+
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ApiErrorResponse> handleValidation(MethodArgumentNotValidException ex){
         Map<String, String> fieldErrors = new LinkedHashMap<>();

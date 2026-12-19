@@ -41,6 +41,8 @@ const CODE_MESSAGES = {
     'Algún día destino ya tiene turnos. Confirma si quieres sustituirlos.',
   INVALID_SCHEDULE_RANGE: 'La hora de fin debe ser posterior a la hora de inicio.',
   INVALID_BUSINESS_SETTINGS: 'Revisa los ajustes de la agenda: hay un valor no permitido.',
+  INVALID_PHONE:
+    'El teléfono no es válido. Escribe 9 dígitos españoles (empieza por 6, 7, 8 o 9) o un número internacional que empiece por +.',
   INVALID_BUSINESS_SCHEDULE:
     'El horario de apertura no es válido: revisa que cada tramo termine después de empezar y que no se solapen.',
   INVALID_OPENING_HOURS: 'Indica al menos un turno de apertura o un horario en texto.',

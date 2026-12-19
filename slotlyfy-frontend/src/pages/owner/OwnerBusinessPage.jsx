@@ -19,6 +19,12 @@ import {
   summarizeBusinessShifts,
   validateBusinessShifts,
 } from '../../lib/businessHours'
+import {
+  formatPhoneDisplay,
+  isValidPhone,
+  normalizePhone,
+  validatePhone,
+} from '../../lib/phone'
 
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 const RESERVED_SLUGS = new Set(['api', 'admin', 'negocio', 'panel', 'login'])
@@ -50,7 +56,7 @@ function detailsFromBusiness(business) {
   return {
     name: business?.name || '',
     address: business?.address || '',
-    phone: business?.phone || '',
+    phone: formatPhoneDisplay(business?.phone),
     openingHours: business?.openingHours || '',
     slotStepMinutes: String(business?.slotStepMinutes ?? 15),
     appointmentMarginMinutes: String(business?.appointmentMarginMinutes ?? 0),
@@ -176,7 +182,13 @@ function BusinessSummary({ business, onUpdated }) {
     const next = {}
     if (!details.name.trim()) next.name = 'Escribe el nombre del negocio.'
     if (!details.address.trim()) next.address = 'Escribe la dirección.'
-    if (!details.phone.trim()) next.phone = 'Escribe un teléfono de contacto.'
+    // Un telefono antiguo invalido se conserva tal cual si no se toca.
+    const legacyUnchanged =
+      Boolean(initialDetails.phone) &&
+      details.phone.trim() === initialDetails.phone.trim() &&
+      !isValidPhone(initialDetails.phone)
+    const phoneError = validatePhone(details.phone)
+    if (phoneError && !legacyUnchanged) next.phone = phoneError
     const hasShifts = details.shifts.length > 0
     if (!hasShifts && !details.openingHours.trim()) {
       next.shifts = 'Añade al menos un turno de apertura o indica el horario en texto.'
@@ -201,7 +213,7 @@ function BusinessSummary({ business, onUpdated }) {
       const updated = await businessApi.updateBusiness(business.id, {
         name: details.name.trim(),
         address: details.address.trim(),
-        phone: details.phone.trim(),
+        phone: normalizePhone(details.phone) ?? details.phone.trim(),
         openingHours: fallbackText,
         // La categoría no se edita aquí, pero el PATCH la exige: enviamos la actual.
         category: business.category,
@@ -328,10 +340,12 @@ function BusinessSummary({ business, onUpdated }) {
             <Input
               label="Teléfono"
               type="tel"
+              inputMode="tel"
+              autoComplete="tel"
               value={details.phone}
               onChange={updateDetail('phone')}
               error={detailErrors.phone}
-              placeholder="910 000 000"
+              placeholder="600 123 456"
               required
             />
             {details.shifts.length === 0 && (
@@ -418,7 +432,7 @@ function BusinessSummary({ business, onUpdated }) {
         <div className="border-t border-slate-100 p-6">
           <dl className="grid gap-5 sm:grid-cols-2">
             <Detail label="Dirección" value={business.address} />
-            <Detail label="Teléfono" value={business.phone} />
+            <Detail label="Teléfono" value={formatPhoneDisplay(business.phone)} />
             <Detail
               label="Horario de apertura"
               value={
@@ -560,7 +574,8 @@ function CreateBusinessForm({ onCreated }) {
     const next = {}
     if (!form.name.trim()) next.name = 'Escribe el nombre del negocio.'
     if (!form.address.trim()) next.address = 'Escribe la dirección.'
-    if (!form.phone.trim()) next.phone = 'Escribe un teléfono de contacto.'
+    const phoneError = validatePhone(form.phone)
+    if (phoneError) next.phone = phoneError
     if (!form.category) next.category = 'Elige la categoría del negocio.'
     if (form.shifts.length === 0) {
       next.shifts = 'Añade al menos un turno de apertura para mostrar el horario.'
@@ -582,7 +597,7 @@ function CreateBusinessForm({ onCreated }) {
       const payload = {
         name: form.name.trim(),
         address: form.address.trim(),
-        phone: form.phone.trim(),
+        phone: normalizePhone(form.phone),
         category: form.category,
         openingHours: summarizeBusinessShifts(form.shifts),
         slotStepMinutes: Number(form.slotStepMinutes),
@@ -640,10 +655,12 @@ function CreateBusinessForm({ onCreated }) {
             <Input
               label="Teléfono"
               type="tel"
+              inputMode="tel"
+              autoComplete="tel"
               value={form.phone}
               onChange={update('phone')}
               error={errors.phone}
-              placeholder="910 000 000"
+              placeholder="600 123 456"
               required
             />
           </div>

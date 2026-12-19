@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../auth/AuthContext'
 import { extractApiError } from '../../lib/errors'
 import { ROLES } from '../../lib/domain'
+import { normalizePhone, validatePhone } from '../../lib/phone'
 import Button from '../../components/ui/Button'
 import { Input, Select } from '../../components/ui/FormControls'
 import { Alert } from '../../components/ui/Feedback'
@@ -37,7 +38,8 @@ export default function RegisterPage() {
     if (!form.name.trim()) next.name = 'Escribe tu nombre.'
     if (!form.email.trim()) next.email = 'Escribe tu email.'
     else if (!EMAIL_PATTERN.test(form.email.trim())) next.email = 'El email no tiene un formato válido.'
-    if (!form.phone.trim()) next.phone = 'Escribe un teléfono de contacto.'
+    const phoneError = validatePhone(form.phone)
+    if (phoneError) next.phone = phoneError
     if (!form.password) next.password = 'Elige una contraseña.'
     else if (form.password.length < 6) next.password = 'Debe tener al menos 6 caracteres.'
     if (form.confirmPassword !== form.password) next.confirmPassword = 'Las contraseñas no coinciden.'
@@ -55,7 +57,7 @@ export default function RegisterPage() {
       const session = await register({
         name: form.name.trim(),
         email: form.email.trim(),
-        phone: form.phone.trim(),
+        phone: normalizePhone(form.phone),
         password: form.password,
         role: form.role,
       })
@@ -110,6 +112,7 @@ export default function RegisterPage() {
           label="Teléfono"
           name="phone"
           type="tel"
+          inputMode="tel"
           autoComplete="tel"
           placeholder="600 123 456"
           value={form.phone}

@@ -6,6 +6,7 @@ import useEmployeeSchedules from '../../hooks/useEmployeeSchedules'
 import { useToast } from '../../hooks/useToast'
 import { extractApiError } from '../../lib/errors'
 import { isSlotPastInBusiness, timeInTimeZone } from '../../lib/booking'
+import { normalizePhone, validatePhone } from '../../lib/phone'
 import {
   buildAppointmentDateTime,
   formatDuration,
@@ -162,7 +163,8 @@ export default function ManualAppointmentModal({
       errors.time = 'Elige una hora en múltiplos de 5 minutos.'
     }
     if (!guestName.trim()) errors.guestName = 'Escribe el nombre del cliente.'
-    if (!guestPhone.trim()) errors.guestPhone = 'Escribe el teléfono del cliente.'
+    const guestPhoneError = validatePhone(guestPhone, 'Escribe el teléfono del cliente.')
+    if (guestPhoneError) errors.guestPhone = guestPhoneError
     if (guestEmail.trim() && !/^\S+@\S+\.\S+$/.test(guestEmail.trim())) {
       errors.guestEmail = 'El email no tiene un formato válido.'
     }
@@ -181,7 +183,7 @@ export default function ManualAppointmentModal({
         serviceId: Number(serviceId),
         appointmentDateTime: buildAppointmentDateTime(date, chosenTime),
         guestName: guestName.trim(),
-        guestPhone: guestPhone.trim(),
+        guestPhone: normalizePhone(guestPhone),
         guestEmail: guestEmail.trim() || null,
       })
       toast.success(`Cita de ${appointment.clientName} creada y confirmada.`)
@@ -460,6 +462,7 @@ export default function ManualAppointmentModal({
           <Input
             label="Teléfono"
             type="tel"
+            inputMode="tel"
             value={guestPhone}
             onChange={(event) => setGuestPhone(event.target.value)}
             placeholder="600 123 456"

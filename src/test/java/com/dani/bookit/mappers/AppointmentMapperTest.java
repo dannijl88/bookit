@@ -69,7 +69,7 @@ class AppointmentMapperTest {
                 guestAppointment("Invitada", "+34 600-222-333", "guest@mail.com"));
 
         assertThat(dto.getClientName()).isEqualTo("Invitada");
-        assertThat(dto.getClientPhone()).isEqualTo("600222333");
+        assertThat(dto.getClientPhone()).isEqualTo("+34600222333");
         assertThat(dto.getClientEmail()).isEqualTo("guest@mail.com");
     }
 
@@ -80,7 +80,7 @@ class AppointmentMapperTest {
                 guestAppointment("Invitada", "600222333", null));
 
         assertThat(dto.getClientEmail()).isNull();
-        assertThat(dto.getClientPhone()).isEqualTo("600222333");
+        assertThat(dto.getClientPhone()).isEqualTo("+34600222333");
     }
 
     @Test

@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { Card, CategoryBadge } from '../../components/ui/Card'
 import { getCategoryMeta } from '../../lib/domain'
+import { formatPhoneDisplay } from '../../lib/phone'
 import { buttonClasses } from '../../components/ui/Button'
 
 export default function BusinessCard({ business }) {
@@ -41,7 +42,7 @@ export default function BusinessCard({ business }) {
           </div>
           <div className="flex items-center gap-2.5">
             <Icon path="M4.5 5.5c0-.83.67-1.5 1.5-1.5h2l1.5 2h6.5c.83 0 1.5.67 1.5 1.5v8c0 .83-.67 1.5-1.5 1.5H6a1.5 1.5 0 0 1-1.5-1.5v-10Z" />
-            <span>{business.phone}</span>
+            <span>{formatPhoneDisplay(business.phone)}</span>
           </div>
         </dl>
 
