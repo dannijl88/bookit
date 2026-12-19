@@ -4,29 +4,23 @@ import { Check, Clock } from 'lucide-react'
 import { useAuth } from '../../auth/AuthContext'
 import { appointmentApi } from '../../api'
 import { useToast } from '../../hooks/useToast'
-import useAsync from '../../hooks/useAsync'
+import useBookingAvailability from '../../hooks/useBookingAvailability'
 import useEmployeeSchedules from '../../hooks/useEmployeeSchedules'
-import { weekdayKey } from '../../lib/schedules'
+import { isSlotPastInBusiness } from '../../lib/booking'
 import { extractApiError } from '../../lib/errors'
 import {
-  addDays,
   buildAppointmentDateTime,
   formatDuration,
   formatLongDate,
   formatPrice,
-  isSlotInPast,
+  normalizeSlot,
   slotToShortTime,
-  startOfToday,
-  toDateInputValue,
 } from '../../lib/format'
 import Modal from '../../components/ui/Modal'
 import Button, { buttonClasses } from '../../components/ui/Button'
 import { Select } from '../../components/ui/FormControls'
 import { Alert, LoadingBlock } from '../../components/ui/Feedback'
 import { Card } from '../../components/ui/Card'
-
-/** Días ofrecidos en el selector de fecha (hoy + 13). */
-const DAYS_OFFERED = 14
 
 const STEPS = [
   { key: 'selection', label: 'Elección' },
@@ -60,7 +54,6 @@ export default function BookingModal({
   const [step, setStep] = useState('selection')
   const [serviceId, setServiceId] = useState(initialServiceId || '')
   const [employeeId, setEmployeeId] = useState('')
-  const [date, setDate] = useState('')
   const [slot, setSlot] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [confirmError, setConfirmError] = useState(null)
@@ -72,7 +65,6 @@ export default function BookingModal({
     setStep('selection')
     setServiceId(initialServiceId || '')
     setEmployeeId('')
-    setDate('')
     setSlot('')
     setSubmitting(false)
     setConfirmError(null)
@@ -88,46 +80,48 @@ export default function BookingModal({
     [employees, employeeId],
   )
 
-  const dayOptions = useMemo(() => {
-    const today = startOfToday()
-    return Array.from({ length: DAYS_OFFERED }, (_, index) => {
-      const value = toDateInputValue(addDays(today, index))
-      const dateObject = addDays(today, index)
-      return {
-        value,
-        weekday: weekdayKey(dateObject),
-        label: dateObject.toLocaleDateString('es-ES', { weekday: 'short' }),
-        day: String(dateObject.getDate()),
-        month: dateObject.toLocaleDateString('es-ES', { month: 'short' }),
-      }
-    })
-  }, [])
-
   const employeeSchedules = useEmployeeSchedules(employeeId, { immediate: open })
   // Sin datos de horario no se atenúa nada: se conserva el comportamiento previo.
   const workingDays = employeeSchedules.hasSchedules ? employeeSchedules.workingDays : null
 
+  const {
+    date,
+    slots,
+    loading: slotsLoading,
+    errorMessage: slotsError,
+    notice,
+    timeZone,
+    dayOptions,
+    selectDate,
+    clearNotice,
+    reload,
+  } = useBookingAvailability({
+    open,
+    serviceId,
+    employeeId,
+    timeZone: business?.timeZone,
+    workingDays,
+  })
+
+  // Al cambiar de día (manual, salto automático o cambio de fecha por medianoche)
+  // se descarta la hora elegida; si estaba confirmando, vuelve a las horas.
   useEffect(() => {
-    if (!date || !workingDays) return
-    const option = dayOptions.find((item) => item.value === date)
-    if (option && !workingDays.has(option.weekday)) {
-      setDate('')
+    setSlot('')
+    setConfirmError(null)
+    setStep((current) => (current === 'confirm' ? 'slots' : current))
+  }, [date])
+
+  // Si la hora elegida deja de estar disponible (por ejemplo, porque ya ha
+  // pasado mientras el modal estaba abierto) se vuelve a la lista de horas.
+  useEffect(() => {
+    if (!slot || !date || slotsLoading || slotsError) return
+    const stillOffered = slots.some((item) => normalizeSlot(item) === normalizeSlot(slot))
+    if (!stillOffered) {
       setSlot('')
-      setConfirmError(null)
+      setConfirmError('Esa hora ya no está disponible. Elige otra hora.')
+      setStep((current) => (current === 'confirm' ? 'slots' : current))
     }
-  }, [date, dayOptions, workingDays])
-
-  const { data: rawSlots, loading: slotsLoading, errorMessage: slotsError, reload } = useAsync(
-    () => appointmentApi.getAvailability({ employeeId, serviceOfferingId: serviceId, date }),
-    [serviceId, employeeId, date],
-    { immediate: open && step === 'slots' && Boolean(serviceId && employeeId && date) },
-  )
-
-  // Hoy sólo se muestran horas que todavía no han pasado.
-  const slots = useMemo(() => {
-    const list = Array.isArray(rawSlots) ? rawSlots : []
-    return date === toDateInputValue(new Date()) ? list.filter((s) => !isSlotInPast(date, s)) : list
-  }, [rawSlots, date])
+  }, [slot, date, slots, slotsLoading, slotsError])
 
   const goToSlots = useCallback(() => {
     if (!serviceId || !employeeId || !date) return
@@ -137,6 +131,17 @@ export default function BookingModal({
   }, [serviceId, employeeId, date])
 
   const handleConfirm = async () => {
+    if (!date || !slot) {
+      setConfirmError('Elige una hora disponible.')
+      setStep('slots')
+      return
+    }
+    if (isSlotPastInBusiness(date, slot, timeZone)) {
+      setConfirmError('Esa hora ya ha pasado. Elige una hora futura.')
+      setStep('slots')
+      reload()
+      return
+    }
     setSubmitting(true)
     setConfirmError(null)
     try {
@@ -252,11 +257,11 @@ export default function BookingModal({
                         disabled={unavailable}
                         title={unavailable ? 'Sin turno este día' : undefined}
                         onClick={() => {
-                          setDate(option.value)
                           setSlot('')
+                          selectDate(option.value)
                         }}
                         aria-pressed={selected}
-                        className={`flex w-16 shrink-0 flex-col items-center rounded-xl border py-2 transition ${
+                        className={`flex min-h-16 w-16 shrink-0 flex-col items-center justify-center rounded-xl border py-2 transition ${
                           selected
                             ? 'border-brand-600 bg-brand-600 text-white shadow-sm'
                             : unavailable
@@ -275,6 +280,21 @@ export default function BookingModal({
                     )
                   })}
                 </div>
+
+                {notice && (
+                  <Alert tone="info" className="mt-3" onDismiss={clearNotice}>
+                    {notice}
+                  </Alert>
+                )}
+
+                {serviceId && employeeId && slotsLoading && (
+                  <p className="mt-1.5 text-xs text-slate-500">Consultando disponibilidad…</p>
+                )}
+                {serviceId && employeeId && !slotsLoading && slotsError && (
+                  <Alert tone="error" className="mt-3" title="No hemos podido consultar la disponibilidad">
+                    {slotsError}
+                  </Alert>
+                )}
 
                 {employeeId && employeeSchedules.loading && (
                   <p className="mt-1.5 text-xs text-slate-500">Comprobando turnos…</p>
@@ -311,6 +331,14 @@ export default function BookingModal({
 
           {step === 'slots' && (
             <div className="space-y-5">
+              {notice && (
+                <Alert tone="info" onDismiss={clearNotice}>
+                  {notice}
+                </Alert>
+              )}
+
+              {confirmError && <Alert tone="error">{confirmError}</Alert>}
+
               <SummaryStrip service={service} employee={employee} date={date} onEdit={() => setStep('selection')} />
 
               {slotsLoading && <LoadingBlock label="Consultando disponibilidad…" />}
@@ -362,7 +390,7 @@ export default function BookingModal({
                           setConfirmError(null)
                           setStep('confirm')
                         }}
-                        className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-slate-800 transition hover:border-brand-400 hover:bg-brand-50 hover:text-brand-800"
+                        className="min-h-11 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-slate-800 transition hover:border-brand-400 hover:bg-brand-50 hover:text-brand-800"
                       >
                         {slotToShortTime(item)}
                       </button>

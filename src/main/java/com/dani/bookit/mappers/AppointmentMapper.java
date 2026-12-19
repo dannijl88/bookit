@@ -13,8 +13,16 @@ public class AppointmentMapper {
         appointment.setEmployee(employee);
         appointment.setServiceOffering(service);
         appointment.setClient(client);
+        snapshotService(appointment, service);
         return appointment;
 
+    }
+
+    /** Copia los datos editables del servicio que no deben cambiar en la cita. */
+    public static void snapshotService(Appointment appointment, ServiceOffering service){
+        appointment.setServiceName(service.getName());
+        appointment.setServiceDurationMinutes(service.getDuration());
+        appointment.setServicePrice(service.getPrice());
     }
 
     /**
@@ -50,8 +58,16 @@ public class AppointmentMapper {
         dto.setEmployeeId(appointment.getEmployee().getId());
         dto.setEmployeeName(appointment.getEmployee().getName());
         dto.setServiceOfferingId(appointment.getServiceOffering().getId());
-        dto.setServiceOfferingName(appointment.getServiceOffering().getName());
-        dto.setServiceOfferingDuration(appointment.getServiceOffering().getDuration());
+        ServiceOffering liveService = appointment.getServiceOffering();
+        dto.setServiceOfferingName(appointment.getServiceName() != null
+                ? appointment.getServiceName()
+                : liveService.getName());
+        dto.setServiceOfferingDuration(appointment.getServiceDurationMinutes() != null
+                ? appointment.getServiceDurationMinutes()
+                : liveService.getDuration());
+        dto.setServiceOfferingPrice(appointment.getServicePrice() != null
+                ? appointment.getServicePrice()
+                : liveService.getPrice());
         return dto;
 
     }

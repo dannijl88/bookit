@@ -1,27 +1,23 @@
 import { useEffect, useMemo, useState } from 'react'
 import { appointmentApi, businessApi } from '../../api'
 import useAsync from '../../hooks/useAsync'
+import useBookingAvailability from '../../hooks/useBookingAvailability'
 import useEmployeeSchedules from '../../hooks/useEmployeeSchedules'
 import { useToast } from '../../hooks/useToast'
 import { extractApiError } from '../../lib/errors'
+import { isSlotPastInBusiness, timeInTimeZone } from '../../lib/booking'
 import {
-  addDays,
   buildAppointmentDateTime,
   formatDuration,
   formatLongDate,
-  isSlotInPast,
-  parseLocalDateTime,
+  normalizeSlot,
   slotToShortTime,
-  startOfToday,
-  toDateInputValue,
 } from '../../lib/format'
-import { isWorkingDay, weekdayKey } from '../../lib/schedules'
 import Modal from '../../components/ui/Modal'
 import Button from '../../components/ui/Button'
 import { Input, Select } from '../../components/ui/FormControls'
 import { Alert, LoadingBlock } from '../../components/ui/Feedback'
 
-const DAYS_OFFERED = 14
 const FORM_ID = 'manual-appointment-form'
 
 /**
@@ -44,7 +40,6 @@ export default function ManualAppointmentModal({
 
   const [serviceId, setServiceId] = useState('')
   const [employeeId, setEmployeeId] = useState('')
-  const [date, setDate] = useState('')
   const [slot, setSlot] = useState('')
   const [customTime, setCustomTime] = useState('')
   const [guestName, setGuestName] = useState('')
@@ -58,7 +53,6 @@ export default function ManualAppointmentModal({
     if (!open) return
     setServiceId('')
     setEmployeeId(initialEmployeeId ? String(initialEmployeeId) : '')
-    setDate(initialDate || toDateInputValue(addDays(startOfToday(), 1)))
     setSlot('')
     setCustomTime('')
     setGuestName('')
@@ -93,31 +87,39 @@ export default function ManualAppointmentModal({
   // Sin datos de horario no se atenúa nada: se conserva el comportamiento previo.
   const workingDays = employeeSchedules.hasSchedules ? employeeSchedules.workingDays : null
 
-  useEffect(() => {
-    if (!date || !workingDays) return
-    const parsed = parseLocalDateTime(`${date}T00:00:00`)
-    if (parsed && !isWorkingDay(parsed, workingDays)) {
-      setDate('')
-      setSlot('')
-      setCustomTime('')
-    }
-  }, [date, workingDays])
-
   const {
-    data: rawSlots,
+    date,
+    slots,
     loading: slotsLoading,
     errorMessage: slotsError,
+    notice,
+    today,
+    timeZone,
+    dayOptions,
+    selectDate,
+    clearNotice,
     reload: reloadSlots,
-  } = useAsync(
-    () => appointmentApi.getAvailability({ employeeId, serviceOfferingId: serviceId, date }),
-    [serviceId, employeeId, date],
-    { immediate: open && Boolean(serviceId && employeeId && date) },
-  )
+  } = useBookingAvailability({
+    open,
+    serviceId,
+    employeeId,
+    timeZone: business?.timeZone,
+    workingDays,
+    initialDate,
+  })
 
-  const slots = useMemo(() => {
-    const list = Array.isArray(rawSlots) ? rawSlots : []
-    return date === toDateInputValue(new Date()) ? list.filter((s) => !isSlotInPast(date, s)) : list
-  }, [rawSlots, date])
+  useEffect(() => {
+    setSlot('')
+    setCustomTime('')
+  }, [date])
+
+  // Si la hora elegida deja de estar disponible (por ejemplo, porque ya ha
+  // pasado mientras el modal estaba abierto) se deselecciona.
+  useEffect(() => {
+    if (!slot || !date || slotsLoading || slotsError) return
+    const stillOffered = slots.some((item) => normalizeSlot(item) === normalizeSlot(slot))
+    if (!stillOffered) setSlot('')
+  }, [slot, date, slots, slotsLoading, slotsError])
 
   const chosenTime = customTime || slot
   const selectedService = serviceList.find((item) => String(item.id) === String(serviceId))
@@ -130,7 +132,16 @@ export default function ManualAppointmentModal({
     if (!serviceId) errors.serviceId = 'Elige un servicio.'
     if (!employeeId) errors.employeeId = 'Elige un profesional.'
     if (!date) errors.date = 'Elige un día.'
-    if (!chosenTime) errors.time = 'Elige una hora de la cuadrícula o escribe otra.'
+    const normalizedChosen = chosenTime ? normalizeSlot(chosenTime) : null
+    if (!chosenTime) {
+      errors.time = 'Elige una hora de la cuadrícula o escribe otra.'
+    } else if (!normalizedChosen) {
+      errors.time = 'Escribe una hora válida.'
+    } else if (isSlotPastInBusiness(date, chosenTime, timeZone)) {
+      errors.time = 'Esa hora ya ha pasado. Elige una hora futura.'
+    } else if (Number(normalizedChosen.split(':')[1]) % 5 !== 0) {
+      errors.time = 'Elige una hora en múltiplos de 5 minutos.'
+    }
     if (!guestName.trim()) errors.guestName = 'Escribe el nombre del cliente.'
     if (!guestPhone.trim()) errors.guestPhone = 'Escribe el teléfono del cliente.'
     if (guestEmail.trim() && !/^\S+@\S+\.\S+$/.test(guestEmail.trim())) {
@@ -171,7 +182,7 @@ export default function ManualAppointmentModal({
       onClose={onClose}
       size="lg"
       title="Nueva cita"
-      description="Reserva manual para un cliente sin cuenta. Nace confirmada."
+      description="Reserva manual para un cliente sin cuenta. Se crea como confirmada."
       footer={
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <Button variant="ghost" onClick={onClose} disabled={submitting}>
@@ -252,26 +263,22 @@ export default function ManualAppointmentModal({
             role="group"
             aria-label="Seleccionar día"
           >
-            {Array.from({ length: DAYS_OFFERED }, (_, index) => {
-              const dateObject = addDays(startOfToday(), index)
-              const value = toDateInputValue(dateObject)
-              const unavailable = workingDays
-                ? !workingDays.has(weekdayKey(dateObject))
-                : false
-              const selected = date === value && !unavailable
+            {dayOptions.map((option) => {
+              const unavailable = workingDays ? !workingDays.has(option.weekday) : false
+              const selected = date === option.value && !unavailable
               return (
                 <button
-                  key={value}
+                  key={option.value}
                   type="button"
                   disabled={unavailable}
                   title={unavailable ? 'Sin turno este día' : undefined}
                   onClick={() => {
-                    setDate(value)
                     setSlot('')
                     setCustomTime('')
+                    selectDate(option.value)
                   }}
                   aria-pressed={selected}
-                  className={`flex w-16 shrink-0 flex-col items-center rounded-xl border py-2 transition ${
+                  className={`flex min-h-16 w-16 shrink-0 flex-col items-center justify-center rounded-xl border py-2 transition ${
                     selected
                       ? 'border-brand-600 bg-brand-600 text-white shadow-sm'
                       : unavailable
@@ -280,16 +287,22 @@ export default function ManualAppointmentModal({
                   }`}
                 >
                   <span className="text-[11px] font-medium capitalize opacity-80">
-                    {dateObject.toLocaleDateString('es-ES', { weekday: 'short' })}
+                    {option.label}
                   </span>
-                  <span className="text-base font-bold leading-tight">{dateObject.getDate()}</span>
+                  <span className="text-base font-bold leading-tight">{option.day}</span>
                   <span className="text-[11px] font-medium capitalize opacity-80">
-                    {dateObject.toLocaleDateString('es-ES', { month: 'short' })}
+                    {option.month}
                   </span>
                 </button>
               )
             })}
           </div>
+
+          {notice && (
+            <Alert tone="info" className="mt-3" onDismiss={clearNotice}>
+              {notice}
+            </Alert>
+          )}
 
           {employeeId && employeeSchedules.loading && (
             <p className="mt-1.5 text-xs text-slate-500">Comprobando turnos…</p>
@@ -356,7 +369,7 @@ export default function ManualAppointmentModal({
                           setCustomTime('')
                         }}
                         aria-pressed={active}
-                        className={`rounded-xl border px-3 py-2.5 text-sm font-semibold transition ${
+                        className={`min-h-11 rounded-xl border px-3 py-2.5 text-sm font-semibold transition ${
                           active
                             ? 'border-brand-600 bg-brand-600 text-white shadow-sm'
                             : 'border-slate-200 bg-white text-slate-800 hover:border-brand-400 hover:bg-brand-50 hover:text-brand-800'
@@ -378,6 +391,7 @@ export default function ManualAppointmentModal({
                   label="Otra hora"
                   type="time"
                   step="300"
+                  min={date === today ? slotToShortTime(timeInTimeZone(timeZone)) : undefined}
                   value={customTime}
                   onChange={(event) => {
                     setCustomTime(event.target.value)

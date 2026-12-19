@@ -7,6 +7,7 @@ import com.dani.bookit.entities.Employee;
 import com.dani.bookit.entities.ServiceOffering;
 import com.dani.bookit.entities.User;
 import com.dani.bookit.exceptions.AccessDeniedCustomException;
+import com.dani.bookit.exceptions.InvalidBusinessSettingsException;
 import com.dani.bookit.exceptions.InvalidSlugException;
 import com.dani.bookit.exceptions.ResourceAlreadyInUseException;
 import com.dani.bookit.exceptions.ResourceNotFoundException;
@@ -24,6 +25,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.text.Normalizer;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -38,11 +40,14 @@ public class BusinessService {
             Pattern.compile("^[a-z0-9]+(?:-[a-z0-9]+)*$");
     private static final Set<String> RESERVED_SLUGS =
             Set.of("api", "admin", "negocio", "panel", "login");
+    private static final Set<Integer> ALLOWED_SLOT_STEPS = Set.of(5, 10, 15, 20, 30, 60);
+    private static final Set<Integer> ALLOWED_MARGINS = Set.of(0, 5, 10, 15, 30);
 
     private final BusinessRepository repository;
     private final UserRepository userRepository;
     private final EmployeeRepository employeeRepository;
     private final ServiceOfferingRepository serviceOfferingRepository;
+    private final ZoneId appZoneId;
 
     @Transactional
     @CacheEvict(value = "businesses", allEntries = true)
@@ -51,19 +56,21 @@ public class BusinessService {
          User user = userRepository.findById(ownerId).orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + ownerId));
 
          Business newBusiness = BusinessMapper.toEntity(dto, user);
+         applyScheduleSettings(newBusiness, dto, true);
          if (dto.getSlug() != null && !dto.getSlug().isBlank()) {
              newBusiness.setSlug(validateExplicitSlug(dto.getSlug(), null));
          } else {
              newBusiness.setSlug(generateUniqueSlug(dto.getName()));
          }
          repository.save(newBusiness);
-         return BusinessMapper.toResponseDto(newBusiness);
+         return BusinessMapper.toResponseDto(newBusiness, appZoneId);
      }
 
     @Transactional(readOnly = true)
      @Cacheable(value = "businesses", key = "#category + '-' + #pageable.pageNumber + '-' + #pageable.pageSize")
      public Page<BusinessResponseDto> findByCategory(String category, Pageable pageable){
-         return repository.findActiveByCategoryIgnoringAccents(category, pageable).map(BusinessMapper::toResponseDto);
+         return repository.findActiveByCategoryIgnoringAccents(category, pageable)
+                 .map(business -> BusinessMapper.toResponseDto(business, appZoneId));
      }
 
     @Transactional(readOnly = true)
@@ -71,7 +78,9 @@ public class BusinessService {
     public List<BusinessResponseDto> findByOwner(Long ownerId){
         User owner = userRepository.findById(ownerId).orElseThrow(() ->
                 new ResourceNotFoundException("User not found with id: " + ownerId));
-        return repository.findByOwner(owner).stream().map(BusinessMapper::toResponseDto).toList();
+        return repository.findByOwner(owner).stream()
+                .map(business -> BusinessMapper.toResponseDto(business, appZoneId))
+                .toList();
     }
 
     /**
@@ -87,7 +96,7 @@ public class BusinessService {
         if(Boolean.FALSE.equals(business.getActive())){
             throw new ResourceNotFoundException("Business not found with id: " + id);
         }
-        return BusinessMapper.toResponseDto(business);
+        return BusinessMapper.toResponseDto(business, appZoneId);
     }
 
     /**
@@ -102,7 +111,7 @@ public class BusinessService {
         if(Boolean.FALSE.equals(business.getActive())){
             throw new ResourceNotFoundException("Business not found with slug: " + slug);
         }
-        return BusinessMapper.toResponseDto(business);
+        return BusinessMapper.toResponseDto(business, appZoneId);
     }
 
     @Transactional
@@ -111,21 +120,21 @@ public class BusinessService {
 
         Business business = repository.findById(businessId).orElseThrow(() -> new ResourceNotFoundException("Business not found with id: " + businessId));
         if(!business.getOwner().getId().equals(userId)){
-            throw new AccessDeniedCustomException("You don't have permission");
+            throw new AccessDeniedCustomException("ACCESS_DENIED", "You don't have permission");
         }
         business.setName(dto.getName());
         business.setPhone(dto.getPhone());
         business.setCategory(dto.getCategory());
         business.setOpeningHours(dto.getOpeningHours());
         business.setAddress(dto.getAddress());
-        business.setSlotStepMinutes(dto.getSlotStepMinutes());
+        applyScheduleSettings(business, dto, false);
         // Renombrar el negocio no cambia el slug: solo se toca si el dueño lo
         // envía explícitamente. Así los enlaces y QR ya impresos no se rompen.
         if (dto.getSlug() != null && !dto.getSlug().isBlank()) {
             business.setSlug(validateExplicitSlug(dto.getSlug(), businessId));
         }
         repository.save(business);
-        return BusinessMapper.toResponseDto(business);
+        return BusinessMapper.toResponseDto(business, appZoneId);
 
      }
     @Transactional
@@ -134,11 +143,11 @@ public class BusinessService {
 
          Business business = repository.findById(businessId).orElseThrow(() -> new ResourceNotFoundException("Business not found with id: " + businessId));
          if(!business.getOwner().getId().equals(userId)){
-             throw new AccessDeniedCustomException("You don't have permission");
+             throw new AccessDeniedCustomException("ACCESS_DENIED", "You don't have permission");
          }
          business.setActive(true);
          repository.save(business);
-         return BusinessMapper.toResponseDto(business);
+         return BusinessMapper.toResponseDto(business, appZoneId);
 
      }
 
@@ -148,7 +157,7 @@ public class BusinessService {
 
         Business business = repository.findById(businessId).orElseThrow(() -> new ResourceNotFoundException("Business not found with id: " + businessId));
         if(!business.getOwner().getId().equals(userId)){
-            throw new AccessDeniedCustomException("You don't have permission");
+            throw new AccessDeniedCustomException("ACCESS_DENIED", "You don't have permission");
         }
         business.setActive(false);
         List<Employee> employees = employeeRepository.findByBusiness(business);
@@ -159,8 +168,35 @@ public class BusinessService {
         services.forEach(s -> s.setActive(false));
         serviceOfferingRepository.saveAll(services);
         repository.save(business);
-        return BusinessMapper.toResponseDto(business);
+        return BusinessMapper.toResponseDto(business, appZoneId);
 
+    }
+
+    /** Aplica y valida el paso de huecos y el margen entre citas. */
+    private void applyScheduleSettings(Business business, BusinessRequestDto dto, boolean creating) {
+        Integer step = dto.getSlotStepMinutes();
+        if (step == null) {
+            if (creating) {
+                business.setSlotStepMinutes(15);
+            }
+        } else if (!ALLOWED_SLOT_STEPS.contains(step)) {
+            throw new InvalidBusinessSettingsException("INVALID_SLOT_STEP",
+                    "slotStepMinutes must be one of 5, 10, 15, 20, 30, 60");
+        } else {
+            business.setSlotStepMinutes(step);
+        }
+
+        Integer margin = dto.getAppointmentMarginMinutes();
+        if (margin == null) {
+            if (creating) {
+                business.setAppointmentMarginMinutes(0);
+            }
+        } else if (!ALLOWED_MARGINS.contains(margin)) {
+            throw new InvalidBusinessSettingsException("INVALID_APPOINTMENT_MARGIN",
+                    "appointmentMarginMinutes must be one of 0, 5, 10, 15, 30");
+        } else {
+            business.setAppointmentMarginMinutes(margin);
+        }
     }
 
     private String generateUniqueSlug(String name) {
@@ -190,17 +226,17 @@ public class BusinessService {
     private String validateExplicitSlug(String raw, Long currentBusinessId) {
         String slug = raw == null ? "" : raw.trim().toLowerCase(Locale.ROOT);
         if (slug.length() > MAX_SLUG_LENGTH || !SLUG_PATTERN.matcher(slug).matches()) {
-            throw new InvalidSlugException(
+            throw new InvalidSlugException("INVALID_SLUG",
                     "Slug must contain only lowercase letters, numbers and single hyphens");
         }
         if (RESERVED_SLUGS.contains(slug)) {
-            throw new InvalidSlugException("Slug is reserved: " + slug);
+            throw new InvalidSlugException("SLUG_RESERVED", "Slug is reserved: " + slug);
         }
         boolean taken = currentBusinessId == null
                 ? repository.existsBySlug(slug)
                 : repository.existsBySlugAndIdNot(slug, currentBusinessId);
         if (taken) {
-            throw new ResourceAlreadyInUseException("Slug already in use: " + slug);
+            throw new ResourceAlreadyInUseException("SLUG_IN_USE", "Slug already in use: " + slug);
         }
         return slug;
     }

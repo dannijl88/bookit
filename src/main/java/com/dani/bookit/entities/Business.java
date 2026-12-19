@@ -35,8 +35,11 @@ public class Business {
     @Column(name = "opening_hours")
     private String openingHours;
 
-    @Column(name = "slot_step_minutes")
-    private Integer slotStepMinutes;
+    @Column(name = "slot_step_minutes", nullable = false)
+    private Integer slotStepMinutes = 15;
+
+    @Column(name = "appointment_margin_minutes", nullable = false)
+    private Integer appointmentMarginMinutes = 0;
 
     @NotNull
     private Boolean active = true;
@@ -51,5 +54,12 @@ public class Business {
      */
     @Column(nullable = false, unique = true, length = 80)
     private String slug;
+
+    /** Constructor histórico (sin margen) para no romper llamadas existentes. */
+    public Business(Long id, String name, String address, String phone, String category,
+                    String openingHours, Integer slotStepMinutes, Boolean active, User owner,
+                    String slug) {
+        this(id, name, address, phone, category, openingHours, slotStepMinutes, 0, active, owner, slug);
+    }
 
 }

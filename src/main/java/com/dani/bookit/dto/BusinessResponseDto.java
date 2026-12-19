@@ -17,6 +17,8 @@ public class BusinessResponseDto {
     private String category;
     private String openingHours;
     private Integer slotStepMinutes;
+    private Integer appointmentMarginMinutes;
+    private String timeZone;
     private Boolean active;
     private Long ownerId;
     private String ownerName;

@@ -50,6 +50,16 @@ export async function createService({ businessId, name, description, price, dura
   return data
 }
 
+export async function updateService(serviceId, { name, description, price, duration }) {
+  const { data } = await http.patch(`/api/services/${serviceId}`, {
+    name,
+    description,
+    price,
+    duration,
+  })
+  return data
+}
+
 export async function setServiceActive(serviceId, active) {
   const suffix = active ? 'activate' : 'deactivate'
   const { data } = await http.patch(`/api/services/${serviceId}/${suffix}`)

@@ -30,14 +30,15 @@ public class EmployeeScheduleService {
                 ResourceNotFoundException("Employee not found with id: " + employeeId));
 
         if(!employee.getBusiness().getOwner().getId().equals(userId)){
-            throw new AccessDeniedCustomException("You don't have permission");
+            throw new AccessDeniedCustomException("ACCESS_DENIED", "You don't have permission");
         }
 
         List<EmployeeSchedule> schedules = repository.findByEmployeeAndDayOfWeek(employee, dto.getDayOfWeek());
         boolean overlaps = schedules.stream().anyMatch(schedule ->
                 dto.getStartTime().isBefore(schedule.getEndTime()) && schedule.getStartTime().isBefore(dto.getEndTime()));
         if(overlaps){
-            throw new ScheduleOverlapException("This schedule overlaps with existing schedule");
+            throw new ScheduleOverlapException("SCHEDULE_OVERLAP",
+                    "This schedule overlaps with existing schedule");
         }
 
         EmployeeSchedule newSchedule = EmployeeScheduleMapper.toEntity(dto, employee);
@@ -61,7 +62,7 @@ public class EmployeeScheduleService {
         EmployeeSchedule schedule = repository.findById(scheduleId).orElseThrow(() ->
                 new ResourceNotFoundException("Schedule not found with id: " + scheduleId));
         if(!schedule.getEmployee().getBusiness().getOwner().getId().equals(userId)){
-            throw new AccessDeniedCustomException("You don't have permission");
+            throw new AccessDeniedCustomException("ACCESS_DENIED", "You don't have permission");
         }
 
         List<EmployeeSchedule> schedules = repository.findByEmployeeAndDayOfWeek(schedule.getEmployee(), dto.getDayOfWeek());
@@ -69,7 +70,8 @@ public class EmployeeScheduleService {
                 .filter(s -> !s.getId().equals(scheduleId))
                 .anyMatch(s -> dto.getStartTime().isBefore(s.getEndTime()) && s.getStartTime().isBefore(dto.getEndTime()));
         if(overlaps){
-            throw new ScheduleOverlapException("This schedule overlaps with existing schedule");
+            throw new ScheduleOverlapException("SCHEDULE_OVERLAP",
+                    "This schedule overlaps with existing schedule");
         }
 
         schedule.setDayOfWeek(dto.getDayOfWeek());
@@ -84,7 +86,7 @@ public class EmployeeScheduleService {
         EmployeeSchedule schedule = repository.findById(scheduleId).orElseThrow(() ->
                 new ResourceNotFoundException("Schedule not found with id: " + scheduleId));
         if(!schedule.getEmployee().getBusiness().getOwner().getId().equals(userId)){
-            throw new AccessDeniedCustomException("You don't have permission");
+            throw new AccessDeniedCustomException("ACCESS_DENIED", "You don't have permission");
         }
         repository.delete(schedule);
     }

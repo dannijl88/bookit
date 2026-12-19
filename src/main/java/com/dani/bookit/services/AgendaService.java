@@ -55,11 +55,11 @@ public class AgendaService {
         LocalDate rangeTo = to != null ? to : rangeFrom;
 
         if (rangeTo.isBefore(rangeFrom)) {
-            throw new InvalidAppointmentDateTimeException(
+            throw new InvalidAppointmentDateTimeException("INVALID_AGENDA_RANGE",
                     "Agenda 'to' date must be on or after 'from' date");
         }
         if (ChronoUnit.DAYS.between(rangeFrom, rangeTo) > MAX_RANGE_DAYS - 1) {
-            throw new InvalidAppointmentDateTimeException(
+            throw new InvalidAppointmentDateTimeException("AGENDA_RANGE_TOO_LONG",
                     "Agenda range cannot exceed " + MAX_RANGE_DAYS + " days");
         }
 

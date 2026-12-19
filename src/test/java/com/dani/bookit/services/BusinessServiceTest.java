@@ -7,6 +7,7 @@ import com.dani.bookit.entities.Employee;
 import com.dani.bookit.entities.ServiceOffering;
 import com.dani.bookit.entities.User;
 import com.dani.bookit.exceptions.AccessDeniedCustomException;
+import com.dani.bookit.exceptions.InvalidBusinessSettingsException;
 import com.dani.bookit.exceptions.InvalidSlugException;
 import com.dani.bookit.exceptions.ResourceAlreadyInUseException;
 import com.dani.bookit.exceptions.ResourceNotFoundException;
@@ -14,13 +15,14 @@ import com.dani.bookit.repositories.BusinessRepository;
 import com.dani.bookit.repositories.EmployeeRepository;
 import com.dani.bookit.repositories.ServiceOfferingRepository;
 import com.dani.bookit.repositories.UserRepository;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 
@@ -44,8 +46,36 @@ public class BusinessServiceTest {
     @Mock
     private ServiceOfferingRepository serviceOfferingRepository;
 
-    @InjectMocks
     private BusinessService businessService;
+
+    @BeforeEach
+    void setUp() {
+        businessService = new BusinessService(repository, userRepository, employeeRepository,
+                serviceOfferingRepository, ZoneId.of("Europe/Madrid"));
+    }
+
+    @Test
+    void findById_exposesConfiguredBusinessTimeZone(){
+        Business business = business(1L);
+        when(repository.findById(1L)).thenReturn(Optional.of(business));
+
+        BusinessResponseDto result = businessService.findById(1L);
+
+        assertThat(result.getTimeZone()).isEqualTo("Europe/Madrid");
+    }
+
+    @Test
+    void findByOwner_exposesConfiguredBusinessTimeZone(){
+        Business business = business(1L);
+        User owner = business.getOwner();
+        when(userRepository.findById(1L)).thenReturn(Optional.of(owner));
+        when(repository.findByOwner(owner)).thenReturn(List.of(business));
+
+        List<BusinessResponseDto> result = businessService.findByOwner(1L);
+
+        assertThat(result).hasSize(1);
+        assertThat(result.get(0).getTimeZone()).isEqualTo("Europe/Madrid");
+    }
 
     @Test
     void deactivate_deactivatesBusinessEmployeesAndServices(){
@@ -268,16 +298,17 @@ public class BusinessServiceTest {
     }
 
     @Test
-    void update_savesEditableFields_andAllowsAutomaticSlotStep(){
+    void update_savesEditableFields_andKeepsScheduleSettingsWhenOmitted(){
 
         Business business = business(1L);
         business.setSlug("enlace-original");
         business.setSlotStepMinutes(30);
+        business.setAppointmentMarginMinutes(10);
         when(repository.findById(1L)).thenReturn(Optional.of(business));
 
         BusinessRequestDto dto = new BusinessRequestDto(
                 "Nuevo nombre", "Calle Nueva 3", "910111222", "Peluquería",
-                "10:00-19:00", null, null);
+                "10:00-19:00", null, null, null);
 
         BusinessResponseDto result = businessService.update(dto, 1L, 1L);
 
@@ -285,9 +316,76 @@ public class BusinessServiceTest {
         assertThat(result.getAddress()).isEqualTo("Calle Nueva 3");
         assertThat(result.getPhone()).isEqualTo("910111222");
         assertThat(result.getOpeningHours()).isEqualTo("10:00-19:00");
-        assertThat(result.getSlotStepMinutes()).isNull();
+        assertThat(result.getSlotStepMinutes()).isEqualTo(30);
+        assertThat(result.getAppointmentMarginMinutes()).isEqualTo(10);
         assertThat(result.getSlug()).isEqualTo("enlace-original");
         verify(repository).save(business);
+    }
+
+    @Test
+    void update_savesExplicitIntervalAndMargin(){
+
+        Business business = business(1L);
+        business.setSlug("enlace-original");
+        when(repository.findById(1L)).thenReturn(Optional.of(business));
+
+        BusinessRequestDto dto = new BusinessRequestDto(
+                "Nuevo nombre", "Calle Nueva 3", "910111222", "Peluquería",
+                "10:00-19:00", 15, 30, null);
+
+        BusinessResponseDto result = businessService.update(dto, 1L, 1L);
+
+        assertThat(result.getSlotStepMinutes()).isEqualTo(15);
+        assertThat(result.getAppointmentMarginMinutes()).isEqualTo(30);
+    }
+
+    @Test
+    void update_rejectsSlotStepOutsideAllowedOptions(){
+
+        Business business = business(1L);
+        when(repository.findById(1L)).thenReturn(Optional.of(business));
+
+        BusinessRequestDto dto = new BusinessRequestDto(
+                "Nuevo nombre", "Calle Nueva 3", "910111222", "Peluquería",
+                "10:00-19:00", 45, 0, null);
+
+        assertThatThrownBy(() -> businessService.update(dto, 1L, 1L))
+                .isInstanceOf(InvalidBusinessSettingsException.class)
+                .hasMessageContaining("5, 10, 15, 20, 30, 60");
+
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void update_rejectsMarginOutsideAllowedOptions(){
+
+        Business business = business(1L);
+        when(repository.findById(1L)).thenReturn(Optional.of(business));
+
+        BusinessRequestDto dto = new BusinessRequestDto(
+                "Nuevo nombre", "Calle Nueva 3", "910111222", "Peluquería",
+                "10:00-19:00", 15, 20, null);
+
+        assertThatThrownBy(() -> businessService.update(dto, 1L, 1L))
+                .isInstanceOf(InvalidBusinessSettingsException.class)
+                .hasMessageContaining("0, 5, 10, 15, 30");
+
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void create_usesFifteenMinuteIntervalAndZeroMarginByDefault(){
+        when(userRepository.findById(1L)).thenReturn(Optional.of(owner()));
+        when(repository.existsBySlug(anyString())).thenReturn(false);
+
+        BusinessRequestDto dto = new BusinessRequestDto(
+                "Peluquería Ñandú", "Calle Mayor 1", "910000000", "Peluquería",
+                "09:00-20:00", null, null, null);
+
+        BusinessResponseDto result = businessService.create(dto, 1L);
+
+        assertThat(result.getSlotStepMinutes()).isEqualTo(15);
+        assertThat(result.getAppointmentMarginMinutes()).isZero();
     }
 
     @Test

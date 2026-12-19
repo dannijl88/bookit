@@ -13,10 +13,26 @@ import {
   slotToShortTime,
   toDateInputValue,
 } from '../src/lib/format.js'
+import {
+  DEFAULT_TIME_ZONE,
+  addDaysToDateValue,
+  buildDayOptions,
+  filterFutureSlots,
+  findFirstAvailableDate,
+  formatFirstAvailableNotice,
+  isSlotPastInBusiness,
+  normalizeTimeZone,
+  timeInTimeZone,
+  todayInTimeZone,
+  weekdayKeyFromDateValue,
+} from '../src/lib/booking.js'
 import { buildPage, dedupeAndSort, toPage, pageWindow } from '../src/lib/pagination.js'
 import { homePathForRole, ROLES } from '../src/lib/domain.js'
 import {
+  buildTimeOptions,
   isWorkingDay,
+  shiftsOverlap,
+  timeValueToMinutes,
   weekdayKey,
   workingWeekdays,
 } from '../src/lib/schedules.js'
@@ -25,6 +41,11 @@ import { resolveListState, resolvePanelState } from '../src/lib/viewState.js'
 let checks = 0
 const check = (label, fn) => {
   fn()
+  checks += 1
+  console.log(`  ok  ${label}`)
+}
+const checkAsync = async (label, fn) => {
+  await fn()
   checks += 1
   console.log(`  ok  ${label}`)
 }
@@ -152,6 +173,105 @@ check('homePathForRole manda a cada rol a su área (sin bucles)', () => {
   assert.equal(homePathForRole(null), '/')
 })
 
+console.log('booking.js · "hoy" en la zona del negocio')
+
+check('normalizeTimeZone usa Europe/Madrid por defecto y acepta zonas válidas', () => {
+  assert.equal(DEFAULT_TIME_ZONE, 'Europe/Madrid')
+  assert.equal(normalizeTimeZone(undefined), 'Europe/Madrid')
+  assert.equal(normalizeTimeZone('Zona/Inventada'), 'Europe/Madrid')
+  assert.equal(normalizeTimeZone('UTC'), 'UTC')
+  assert.equal(normalizeTimeZone('America/New_York'), 'America/New_York')
+})
+
+check('todayInTimeZone calcula el día en la zona del negocio, no en UTC ni en el navegador', () => {
+  // 23:30 UTC en invierno ya es el día siguiente en Madrid (UTC+1).
+  assert.equal(todayInTimeZone('Europe/Madrid', new Date('2026-12-18T23:30:00Z')), '2026-12-19')
+  assert.equal(todayInTimeZone('Europe/Madrid', new Date('2026-12-18T22:59:00Z')), '2026-12-18')
+  // 02:00 UTC todavía es el día anterior en Nueva York (UTC-5).
+  assert.equal(todayInTimeZone('America/New_York', new Date('2026-12-19T02:00:00Z')), '2026-12-18')
+  assert.equal(timeInTimeZone('Europe/Madrid', new Date('2026-12-18T09:05:30Z')), '10:05:30')
+})
+
+check('addDaysToDateValue y weekdayKeyFromDateValue no dependen del navegador', () => {
+  assert.equal(addDaysToDateValue('2026-12-31', 1), '2027-01-01')
+  assert.equal(addDaysToDateValue('2026-03-01', -1), '2026-02-28')
+  assert.equal(addDaysToDateValue('no-es-fecha', 1), null)
+  assert.equal(weekdayKeyFromDateValue('2026-12-21'), 'MONDAY')
+  assert.equal(weekdayKeyFromDateValue('2026-12-18'), 'FRIDAY')
+})
+
+check('isSlotPastInBusiness descarta horas pasadas de hoy y cualquier día anterior', () => {
+  // 10:00 en Madrid (09:00 UTC).
+  const now = new Date('2026-12-18T09:00:00Z')
+  assert.equal(isSlotPastInBusiness('2026-12-18', '09:55', 'Europe/Madrid', now), true)
+  assert.equal(isSlotPastInBusiness('2026-12-18', '10:00', 'Europe/Madrid', now), true)
+  assert.equal(isSlotPastInBusiness('2026-12-18', '10:05', 'Europe/Madrid', now), false)
+  assert.equal(isSlotPastInBusiness('2026-12-17', '18:00', 'Europe/Madrid', now), true)
+  assert.equal(isSlotPastInBusiness('2026-12-19', '08:00', 'Europe/Madrid', now), false)
+})
+
+check('filterFutureSlots quita solo las horas ya pasadas', () => {
+  const now = new Date('2026-12-18T09:00:00Z')
+  const result = filterFutureSlots(
+    '2026-12-18',
+    ['09:55', '10:00', '10:05:00', '10:15'],
+    'Europe/Madrid',
+    now,
+  )
+  assert.deepEqual(result, ['10:05:00', '10:15'])
+})
+
+check('buildDayOptions empieza hoy y mantiene el orden de días', () => {
+  const options = buildDayOptions('2026-12-18', 3)
+  assert.deepEqual(
+    options.map((option) => option.value),
+    ['2026-12-18', '2026-12-19', '2026-12-20'],
+  )
+  assert.deepEqual(
+    options.map((option) => option.weekday),
+    ['FRIDAY', 'SATURDAY', 'SUNDAY'],
+  )
+  assert.equal(options[0].isToday, true)
+  assert.equal(options[1].isToday, false)
+})
+
+check('formatFirstAvailableNotice avisa con mañana o con la fecha larga', () => {
+  assert.equal(
+    formatFirstAvailableNotice('2026-12-19', '09:00', '2026-12-18'),
+    'Hoy ya no quedan horas. Primer hueco: mañana a las 09:00.',
+  )
+  const later = formatFirstAvailableNotice('2026-12-21', '16:30', '2026-12-18')
+  assert.match(later, /^Hoy ya no quedan horas\. Primer hueco: el .* a las 16:30\.$/)
+})
+
+await checkAsync('findFirstAvailableDate nunca consulta días pasados ni sin turno', async () => {
+  const calls = []
+  const result = await findFirstAvailableDate({
+    startDate: '2026-12-17',
+    today: '2026-12-18',
+    maxDays: 6,
+    workingDays: new Set(['MONDAY', 'TUESDAY']),
+    fetchSlots: async (date) => {
+      calls.push(date)
+      return date === '2026-12-22' ? ['09:00'] : []
+    },
+  })
+  assert.equal(result.date, '2026-12-22')
+  assert.deepEqual(result.slots, ['09:00'])
+  // 17 (pasado) y 18/19/20 (sin turno) se saltan sin pedir disponibilidad.
+  assert.deepEqual(calls, ['2026-12-21', '2026-12-22'])
+})
+
+await checkAsync('findFirstAvailableDate devuelve null si no hay huecos en el rango', async () => {
+  const result = await findFirstAvailableDate({
+    startDate: '2026-12-18',
+    today: '2026-12-18',
+    maxDays: 2,
+    fetchSlots: async () => [],
+  })
+  assert.equal(result, null)
+})
+
 console.log('schedules.js · días con turno')
 
 check('weekdayKey traduce el día local al enum del backend', () => {
@@ -178,6 +298,26 @@ check('isWorkingDay marca como no disponible un día sin turno', () => {
   const days = workingWeekdays([{ dayOfWeek: 'MONDAY' }])
   assert.equal(isWorkingDay(new Date(2026, 9, 12), days), true)
   assert.equal(isWorkingDay(new Date(2026, 9, 13), days), false)
+})
+
+check('buildTimeOptions genera tramos de 15 minutos de 00:00 a 23:45', () => {
+  const options = buildTimeOptions()
+  assert.equal(options.length, 96)
+  assert.equal(options[0], '00:00')
+  assert.equal(options[36], '09:00')
+  assert.equal(options[95], '23:45')
+  assert.equal(buildTimeOptions(5).length, 288)
+})
+
+check('timeValueToMinutes y shiftsOverlap detectan turnos solapados o contiguos', () => {
+  assert.equal(timeValueToMinutes('09:15:00'), 555)
+  assert.equal(timeValueToMinutes('24:00'), null)
+  assert.equal(timeValueToMinutes(''), null)
+  assert.equal(shiftsOverlap('09:00', '14:00', '13:45', '20:00'), true)
+  assert.equal(shiftsOverlap('09:00', '14:00', '10:00', '11:00'), true)
+  // Contiguos (uno termina justo cuando empieza el otro) no se solapan.
+  assert.equal(shiftsOverlap('09:00', '14:00', '14:00', '20:00'), false)
+  assert.equal(shiftsOverlap('16:00', '20:00', '09:00', '14:00'), false)
 })
 
 console.log('viewState.js · estados de carga')

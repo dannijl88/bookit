@@ -1,6 +1,7 @@
 package com.dani.bookit.config;
 
 import com.dani.bookit.entities.*;
+import com.dani.bookit.mappers.AppointmentMapper;
 import com.dani.bookit.repositories.*;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -53,10 +54,10 @@ public class DemoDataSeeder implements ApplicationRunner {
         User client = userRepository.save(new User(null, "Cliente Demo", CLIENT_EMAIL,
                 passwordEncoder.encode(DEMO_PASSWORD), "600333444", Role.CLIENT));
 
-        // slot_step_minutes = null: los datos de demo conservan el comportamiento
-        // anterior (huecos cada duración del servicio).
+        // La migración V8 deja slot_step_minutes como NOT NULL (15 por defecto),
+        // así que el seed debe indicar explícitamente el intervalo.
         Business business = businessRepository.save(new Business(null, "Peluquería Demo",
-                "Calle Mayor 1, Madrid", "910000000", "Peluquería", "09:00-20:00", null, true, owner,
+                "Calle Mayor 1, Madrid", "910000000", "Peluquería", "09:00-20:00", 15, true, owner,
                 "peluqueria-demo"));
 
         Employee ana = employeeRepository.save(new Employee(null, "Ana", true, business, null));
@@ -77,11 +78,15 @@ public class DemoDataSeeder implements ApplicationRunner {
         serviceOfferingRepository.save(new ServiceOffering(null, "Peinado",
                 "Peinado para eventos", 20.0, 45, true, business));
 
-        appointmentRepository.save(new Appointment(null, LocalDate.now(clock).plusDays(1).atTime(10, 0),
-                null, Status.CONFIRMED, client, corte, ana, null, null, null, null));
-        Appointment past = appointmentRepository.save(new Appointment(null,
+        Appointment upcoming = new Appointment(null, LocalDate.now(clock).plusDays(1).atTime(10, 0),
+                null, Status.CONFIRMED, client, corte, ana, null, null, null, null);
+        AppointmentMapper.snapshotService(upcoming, corte);
+        appointmentRepository.save(upcoming);
+        Appointment past = new Appointment(null,
                 LocalDate.now(clock).minusDays(7).atTime(11, 0), null, Status.COMPLETED, client, tinte, luis,
-                null, null, null, null));
+                null, null, null, null);
+        AppointmentMapper.snapshotService(past, tinte);
+        past = appointmentRepository.save(past);
 
         reviewRepository.save(new Review(null, 5, "Todo perfecto, repetiré.", past));
 

@@ -39,10 +39,12 @@ public class ReviewService {
             throw new AccessDeniedCustomException("You don't have permission");
         }
         if (appointment.getStatus() != Status.COMPLETED){
-            throw new InvalidAppointmentStatusException("Appointment status not completed");
+            throw new InvalidAppointmentStatusException("APPOINTMENT_NOT_COMPLETED",
+                    "Appointment status not completed");
         }
         if (repository.existsByAppointment(appointment)){
-            throw new ResourceAlreadyInUseException("Review already exists in appointment with id: " + appointmentId);
+            throw new ResourceAlreadyInUseException("REVIEW_ALREADY_EXISTS",
+                    "Review already exists in appointment with id: " + appointmentId);
         }
         Review newReview = ReviewMapper.toEntity(dto, appointment);
         repository.save(newReview);

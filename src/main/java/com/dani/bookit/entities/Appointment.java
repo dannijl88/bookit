@@ -63,6 +63,28 @@ public class Appointment {
     @Column(name = "privacy_consent_at")
     private LocalDateTime privacyConsentAt;
 
+    /**
+     * Instantanea del servicio en el momento de reservar. Las citas antiguas
+     * pueden tener estos campos nulos: en ese caso se usa el servicio vivo.
+     */
+    @Column(name = "service_name")
+    private String serviceName;
+
+    @Column(name = "service_duration_minutes")
+    private Integer serviceDurationMinutes;
+
+    @Column(name = "service_price")
+    private Double servicePrice;
+
+    /** Constructor historico (sin instantanea) para pruebas y seeders. */
+    public Appointment(Long id, LocalDateTime appointmentDatetime, LocalDateTime activeSlot,
+                       Status status, User client, ServiceOffering serviceOffering,
+                       Employee employee, String guestName, String guestPhone,
+                       String guestEmail, LocalDateTime privacyConsentAt) {
+        this(id, appointmentDatetime, activeSlot, status, client, serviceOffering, employee,
+                guestName, guestPhone, guestEmail, privacyConsentAt, null, null, null);
+    }
+
     /** El telefono del invitado se guarda siempre normalizado. */
     public void setGuestPhone(String guestPhone) {
         this.guestPhone = PhoneNormalizer.normalize(guestPhone);

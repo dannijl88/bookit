@@ -71,6 +71,37 @@ class FlywaySchemaValidationTest {
 				Integer.class);
 		assertThat(appliedV7).isEqualTo(1);
 
+		Integer appliedV8 = jdbcTemplate.queryForObject(
+				"select count(*) from flyway_schema_history where version = '8' and success = true",
+				Integer.class);
+		assertThat(appliedV8).isEqualTo(1);
+
+		Integer appliedV9 = jdbcTemplate.queryForObject(
+				"select count(*) from flyway_schema_history where version = '9' and success = true",
+				Integer.class);
+		assertThat(appliedV9).isEqualTo(1);
+
+		Integer marginColumn = jdbcTemplate.queryForObject(
+				"select count(*) from information_schema.columns "
+						+ "where table_name = 'business' and column_name = 'appointment_margin_minutes' "
+						+ "and is_nullable = 'NO'",
+				Integer.class);
+		assertThat(marginColumn).as("business.appointment_margin_minutes should exist and be NOT NULL").isEqualTo(1);
+
+		Integer marginCheck = jdbcTemplate.queryForObject(
+				"select count(*) from pg_constraint "
+						+ "where conname = 'ck_business_appointment_margin_minutes'",
+				Integer.class);
+		assertThat(marginCheck).as("check on appointment_margin_minutes").isEqualTo(1);
+
+		for (String column : new String[]{"service_name", "service_duration_minutes", "service_price"}) {
+			Integer snapshotColumn = jdbcTemplate.queryForObject(
+					"select count(*) from information_schema.columns "
+							+ "where table_name = 'appointments' and column_name = ?",
+					Integer.class, column);
+			assertThat(snapshotColumn).as("appointments.%s should exist", column).isEqualTo(1);
+		}
+
 		Integer clientNullable = jdbcTemplate.queryForObject(
 				"select count(*) from information_schema.columns "
 						+ "where table_name = 'appointments' and column_name = 'client_id' "

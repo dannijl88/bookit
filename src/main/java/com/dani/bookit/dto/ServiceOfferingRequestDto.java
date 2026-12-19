@@ -1,5 +1,6 @@
 package com.dani.bookit.dto;
 
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -27,5 +28,10 @@ public class ServiceOfferingRequestDto {
     @NotNull
     @Min(5)
     private Integer duration;
+
+    @AssertTrue(message = "duration must be a multiple of 5 minutes")
+    public boolean isDurationMultipleOfFive(){
+        return duration == null || duration % 5 == 0;
+    }
 
 }
