@@ -92,7 +92,7 @@ class PublicBusinessControllerTest {
 
 	private Business business(String name, String slug, boolean active) {
 		return new Business(null, name, "Calle Mayor 1", "910000000", "Peluquería",
-				"09:00-20:00", null, active, owner, slug);
+				"09:00-20:00", 15, active, owner, slug);
 	}
 
 }

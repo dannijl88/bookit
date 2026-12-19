@@ -87,7 +87,7 @@ public class AgendaServiceTest {
         assertThat(result.getTo()).isEqualTo(to);
         assertThat(result.getAppointments()).extracting("id").containsExactly(10L, 11L);
         assertThat(result.getAppointments().get(0).getServiceOfferingDuration()).isEqualTo(60);
-        assertThat(result.getAppointments().get(0).getClientPhone()).isEqualTo("600111222");
+        assertThat(result.getAppointments().get(0).getClientPhone()).isEqualTo("+34600111222");
         assertThat(result.getTimeOffs()).extracting("id").containsExactly(20L);
         assertThat(result.getTimeOffs().get(0).getEmployeeName()).isEqualTo("Ana");
     }
