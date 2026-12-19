@@ -34,6 +34,11 @@ const CODE_MESSAGES = {
   SERVICE_NOT_OFFERED_BY_EMPLOYEE: 'Ese profesional no ofrece el servicio elegido.',
   SERVICE_EMPLOYEES_REQUIRED: 'Elige al menos un profesional que ofrezca este servicio.',
   SCHEDULE_OVERLAP: 'Ese tramo se solapa con un horario que ya existe.',
+  INVALID_SCHEDULE_COPY:
+    'No se pueden copiar los turnos a esos días. Revisa el día de origen y los destinos.',
+  SOURCE_DAY_EMPTY: 'El día de origen no tiene turnos que copiar.',
+  SCHEDULE_OVERWRITE_REQUIRED:
+    'Algún día destino ya tiene turnos. Confirma si quieres sustituirlos.',
   INVALID_SCHEDULE_RANGE: 'La hora de fin debe ser posterior a la hora de inicio.',
   INVALID_BUSINESS_SETTINGS: 'Revisa los ajustes de la agenda: hay un valor no permitido.',
   INVALID_BUSINESS_SCHEDULE:

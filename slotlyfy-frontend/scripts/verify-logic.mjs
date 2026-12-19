@@ -30,9 +30,11 @@ import { buildPage, dedupeAndSort, toPage, pageWindow } from '../src/lib/paginat
 import { homePathForRole, ROLES } from '../src/lib/domain.js'
 import {
   buildTimeOptions,
+  daysNeedingOverwrite,
   isWorkingDay,
   shiftsOverlap,
   timeValueToMinutes,
+  validateScheduleCopy,
   weekdayKey,
   workingWeekdays,
 } from '../src/lib/schedules.js'
@@ -323,6 +325,44 @@ check('timeValueToMinutes y shiftsOverlap detectan turnos solapados o contiguos'
   // Contiguos (uno termina justo cuando empieza el otro) no se solapan.
   assert.equal(shiftsOverlap('09:00', '14:00', '14:00', '20:00'), false)
   assert.equal(shiftsOverlap('16:00', '20:00', '09:00', '14:00'), false)
+})
+
+check('validateScheduleCopy exige origen con turnos y destinos validos', () => {
+  const schedules = [
+    { dayOfWeek: 'MONDAY', startTime: '09:00', endTime: '14:00' },
+    { dayOfWeek: 'WEDNESDAY', startTime: '09:00', endTime: '14:00' },
+  ]
+  assert.equal(
+    validateScheduleCopy({
+      sourceDay: 'MONDAY',
+      targetDays: ['TUESDAY', 'FRIDAY'],
+      schedules,
+    }),
+    null,
+  )
+  assert.match(
+    validateScheduleCopy({ sourceDay: 'TUESDAY', targetDays: ['FRIDAY'], schedules }),
+    /no tiene turnos/,
+  )
+  assert.match(
+    validateScheduleCopy({ sourceDay: 'MONDAY', targetDays: [], schedules }),
+    /al menos un d/,
+  )
+  assert.match(
+    validateScheduleCopy({ sourceDay: 'MONDAY', targetDays: ['MONDAY'], schedules }),
+    /no puede ser tambi/,
+  )
+})
+
+check('daysNeedingOverwrite detecta solo destinos con turnos existentes', () => {
+  const schedules = [
+    { dayOfWeek: 'MONDAY', startTime: '09:00', endTime: '14:00' },
+    { dayOfWeek: 'WEDNESDAY', startTime: '16:00', endTime: '20:00' },
+  ]
+  assert.deepEqual(daysNeedingOverwrite(['TUESDAY', 'WEDNESDAY', 'FRIDAY'], schedules), [
+    'WEDNESDAY',
+  ])
+  assert.deepEqual(daysNeedingOverwrite(['TUESDAY'], schedules), [])
 })
 
 console.log('businessHours.js · horario de apertura informativo')

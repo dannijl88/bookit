@@ -6,7 +6,13 @@ import { useToast } from '../../hooks/useToast'
 import { extractApiError } from '../../lib/errors'
 import { resolveListState } from '../../lib/viewState'
 import { DAYS_OF_WEEK } from '../../lib/domain'
-import { buildTimeOptions, shiftsOverlap, timeValueToMinutes } from '../../lib/schedules'
+import {
+  buildTimeOptions,
+  daysNeedingOverwrite,
+  shiftsOverlap,
+  timeValueToMinutes,
+  validateScheduleCopy,
+} from '../../lib/schedules'
 import { findShiftsOutsideBusinessHours } from '../../lib/businessHours'
 import { slotToShortTime } from '../../lib/format'
 import { Card } from '../../components/ui/Card'
@@ -181,6 +187,11 @@ function EmployeeCard({ employee, onChanged }) {
     startTime: '09:00',
     endTime: '14:00',
   })
+  const [copySource, setCopySource] = useState('MONDAY')
+  const [copyTargets, setCopyTargets] = useState([])
+  const [copyConfirmDays, setCopyConfirmDays] = useState([])
+  const [copyError, setCopyError] = useState(null)
+  const [copying, setCopying] = useState(false)
 
   const schedules = useAsync(
     () => ownerApi.getEmployeeSchedules(employee.id),
@@ -258,6 +269,69 @@ function EmployeeCard({ employee, onChanged }) {
       onChanged?.()
     } catch (error) {
       toast.error(extractApiError(error, 'No hemos podido eliminar el turno.'))
+    }
+  }
+
+  const toggleCopyTarget = (dayValue) => {
+    setCopyConfirmDays([])
+    setCopyError(null)
+    setCopyTargets((current) =>
+      current.includes(dayValue)
+        ? current.filter((value) => value !== dayValue)
+        : [...current, dayValue],
+    )
+  }
+
+  const changeCopySource = (event) => {
+    setCopySource(event.target.value)
+    setCopyConfirmDays([])
+    setCopyError(null)
+  }
+
+  const copyDayLabel = (dayValue) =>
+    DAYS_OF_WEEK.find((day) => day.value === dayValue)?.label || dayValue
+
+  const handleCopyDay = async (event) => {
+    event.preventDefault()
+    setCopyError(null)
+    const copyValidation = validateScheduleCopy({
+      sourceDay: copySource,
+      targetDays: copyTargets,
+      schedules: list,
+    })
+    if (copyValidation) {
+      setCopyError(copyValidation)
+      return
+    }
+    const occupied = daysNeedingOverwrite(copyTargets, list)
+    // Antes de sobrescribir turnos existentes pedimos confirmacion explicita.
+    if (occupied.length > 0 && copyConfirmDays.length === 0) {
+      setCopyConfirmDays(occupied)
+      return
+    }
+
+    setCopying(true)
+    try {
+      await ownerApi.copyScheduleDay({
+        employeeId: employee.id,
+        sourceDay: copySource,
+        targetDays: DAYS_OF_WEEK.map((day) => day.value).filter((value) =>
+          copyTargets.includes(value),
+        ),
+        overwrite: copyConfirmDays.length > 0 || occupied.length > 0,
+      })
+      toast.success('Horario copiado a los días seleccionados.')
+      setCopyTargets([])
+      setCopyConfirmDays([])
+      schedules.reload()
+      onChanged?.()
+    } catch (error) {
+      if (error?.response?.data?.code === 'SCHEDULE_OVERWRITE_REQUIRED') {
+        setCopyConfirmDays(occupied.length > 0 ? occupied : copyTargets)
+      }
+      setCopyError(extractApiError(error, 'No hemos podido copiar el horario.'))
+    } finally {
+      setCopying(false)
     }
   }
 
@@ -342,6 +416,109 @@ function EmployeeCard({ employee, onChanged }) {
                 )
               })}
             </ul>
+          )}
+
+          {!schedules.loading && !schedules.errorMessage && (
+            <div className="mt-5 border-t border-slate-100 pt-5">
+              <h4 className="text-sm font-semibold text-slate-800">
+                Copiar un día a otros días
+              </h4>
+              <p className="mt-1 text-xs leading-relaxed text-slate-500">
+                Se guardan todos los días destino de una sola vez. Si alguno ya tiene turnos, te
+                pediremos confirmación antes de sustituirlos.
+              </p>
+
+              {list.length === 0 ? (
+                <p className="mt-3 text-xs text-slate-400">
+                  Añade algún turno para poder copiarlo a otros días.
+                </p>
+              ) : (
+                <form onSubmit={handleCopyDay} className="mt-3 space-y-3">
+                  {copyError && <Alert tone="error">{copyError}</Alert>}
+
+                  <Select label="Día origen" value={copySource} onChange={changeCopySource}>
+                    {DAYS_OF_WEEK.map((day) => {
+                      const count = (grouped.get(day.value) || []).length
+                      const suffix =
+                        count === 0
+                          ? ' (sin turnos)'
+                          : ` (${count} ${count === 1 ? 'turno' : 'turnos'})`
+                      return (
+                        <option key={day.value} value={day.value}>
+                          {day.label}
+                          {suffix}
+                        </option>
+                      )
+                    })}
+                  </Select>
+
+                  <fieldset>
+                    <legend className="mb-1.5 text-sm font-medium text-slate-700">
+                      Días destino
+                    </legend>
+                    <div className="grid grid-cols-2 gap-2">
+                      {DAYS_OF_WEEK.filter((day) => day.value !== copySource).map((day) => {
+                        const existing = (grouped.get(day.value) || []).length
+                        const checked = copyTargets.includes(day.value)
+                        return (
+                          <label
+                            key={day.value}
+                            className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-sm transition ${
+                              checked
+                                ? 'border-brand-300 bg-brand-50 text-brand-800'
+                                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() => toggleCopyTarget(day.value)}
+                              className="h-4 w-4 shrink-0 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
+                            />
+                            <span className="leading-tight">
+                              {day.label}
+                              {existing > 0 && (
+                                <span className="block text-[11px] text-amber-700">
+                                  Se sobrescribirá ({existing})
+                                </span>
+                              )}
+                            </span>
+                          </label>
+                        )
+                      })}
+                    </div>
+                  </fieldset>
+
+                  {copyConfirmDays.length > 0 ? (
+                    <Alert tone="warning" title="¿Sobrescribir los días seleccionados?">
+                      <p>
+                        Se reemplazarán los turnos actuales de{' '}
+                        {copyConfirmDays.map(copyDayLabel).join(', ')} por los de{' '}
+                        {copyDayLabel(copySource)}.
+                      </p>
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        <Button type="submit" size="sm" loading={copying}>
+                          Sobrescribir y copiar
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => setCopyConfirmDays([])}
+                          disabled={copying}
+                        >
+                          Cancelar
+                        </Button>
+                      </div>
+                    </Alert>
+                  ) : (
+                    <Button type="submit" variant="soft" full loading={copying}>
+                      Copiar horario
+                    </Button>
+                  )}
+                </form>
+              )}
+            </div>
           )}
         </div>
 

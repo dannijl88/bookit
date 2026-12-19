@@ -61,6 +61,16 @@ public class GlobalExceptionHandler {
         return error(HttpStatus.CONFLICT, ex.getCode(), ex.getMessage());
     }
 
+    @ExceptionHandler(ScheduleOverwriteRequiredException.class)
+    public ResponseEntity<ApiErrorResponse> handleScheduleOverwriteRequired(ScheduleOverwriteRequiredException ex){
+        return error(HttpStatus.CONFLICT, ex.getCode(), ex.getMessage());
+    }
+
+    @ExceptionHandler(ScheduleOperationException.class)
+    public ResponseEntity<ApiErrorResponse> handleScheduleOperation(ScheduleOperationException ex){
+        return error(HttpStatus.BAD_REQUEST, ex.getCode(), ex.getMessage());
+    }
+
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ApiErrorResponse> handleValidation(MethodArgumentNotValidException ex){
         Map<String, String> fieldErrors = new LinkedHashMap<>();

@@ -1,5 +1,6 @@
 package com.dani.bookit.controllers;
 
+import com.dani.bookit.dto.CopyScheduleDayRequestDto;
 import com.dani.bookit.dto.EmployeeScheduleRequestDto;
 import com.dani.bookit.dto.EmployeeScheduleResponseDto;
 import com.dani.bookit.security.CustomUserDetails;
@@ -34,6 +35,27 @@ public class EmployeeScheduleController {
     public ResponseEntity<EmployeeScheduleResponseDto> create(@Valid @RequestBody EmployeeScheduleRequestDto dto, @RequestParam Long employeeId, @AuthenticationPrincipal CustomUserDetails userDetails){
         EmployeeScheduleResponseDto created = service.create(dto, employeeId, userDetails.getUser().getId());
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
+    }
+
+    /**
+     * Copia los turnos de un dia del profesional a varios dias destino. Si
+     * alguno ya tiene turnos requiere `overwrite = true`; toda la copia es
+     * atomica y nunca deja dias parciales.
+     */
+    @PostMapping("/copy")
+    @PreAuthorize("hasRole('BUSINESS_OWNER')")
+    @Operation(summary = "Copiar un dia de horario a otros dias",
+            description = "Copia los turnos de un dia a varios dias destino de forma atomica")
+    @ApiResponse(responseCode = "200", description = "Horario actualizado correctamente")
+    @ApiResponse(responseCode = "400", description = "Datos de copia invalidos")
+    @ApiResponse(responseCode = "403", description = "Acceso denegado")
+    @ApiResponse(responseCode = "404", description = "Empleado no encontrado")
+    @ApiResponse(responseCode = "409", description = "Hay dias destino con turnos y falta confirmar")
+    public ResponseEntity<List<EmployeeScheduleResponseDto>> copyDay(
+            @RequestParam Long employeeId,
+            @Valid @RequestBody CopyScheduleDayRequestDto dto,
+            @AuthenticationPrincipal CustomUserDetails userDetails){
+        return ResponseEntity.ok(service.copyDay(employeeId, dto, userDetails.getUser().getId()));
     }
 
     @GetMapping("/employee/{employeeId}")

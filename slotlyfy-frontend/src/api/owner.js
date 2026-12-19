@@ -38,6 +38,19 @@ export async function deleteSchedule(scheduleId) {
   await http.delete(`/api/schedules/${scheduleId}`)
 }
 
+/**
+ * POST /api/schedules/copy?employeeId= -> copia el dia origen a todos los dias
+ * destino de una sola vez. `overwrite` confirma sustituir destinos con turnos.
+ */
+export async function copyScheduleDay({ employeeId, sourceDay, targetDays, overwrite = false }) {
+  const { data } = await http.post(
+    '/api/schedules/copy',
+    { sourceDay, targetDays, overwrite: Boolean(overwrite) },
+    { params: { employeeId } },
+  )
+  return Array.isArray(data) ? data : []
+}
+
 /* ------------------------------ servicios -------------------------------- */
 
 /** POST /api/services?businessId= (id por query param). */

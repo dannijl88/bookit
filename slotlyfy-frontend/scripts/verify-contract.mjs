@@ -114,6 +114,10 @@ const ROUTES = {
   'POST /api/employees': () => [201, { id: 10, name: 'Marta', active: true, businessId: 1, businessName: 'Studio Bella' }],
   'PATCH /api/employees/9/activate': () => [200, { id: 9, active: true }],
   'POST /api/schedules': () => (scenario.overlap ? [409, 'This schedule overlaps with existing schedule'] : [201, { id: 3, dayOfWeek: 'TUESDAY', startTime: '09:00:00', endTime: '14:00:00', employeeId: 9, employeeName: 'Lucía' }]),
+  'POST /api/schedules/copy': () => [200, [
+    { id: 4, dayOfWeek: 'TUESDAY', startTime: '09:00:00', endTime: '14:00:00', employeeId: 9, employeeName: 'Lucía' },
+    { id: 5, dayOfWeek: 'WEDNESDAY', startTime: '09:00:00', endTime: '14:00:00', employeeId: 9, employeeName: 'Lucía' },
+  ]],
   'DELETE /api/schedules/3': () => [204, ''],
   'POST /api/services': () => [201, { id: 4, name: 'Color', description: 'Color completo', price: 69, duration: 120, businessId: 1, businessName: 'Studio Bella', active: true }],
   'PATCH /api/services/4': () => [200, { id: 4, name: 'Color actualizado', description: 'Color completo', price: 75, duration: 90, businessId: 1, businessName: 'Studio Bella', active: true }],
@@ -598,6 +602,24 @@ await check('los ids de activación van en la URL, no en el body', async () => {
 await check('DELETE de turno acepta 204 sin cuerpo', async () => {
   await ownerApi.deleteSchedule(3)
   assert.equal(last().method, 'DELETE')
+})
+
+await check('copyScheduleDay manda origen, destinos y confirmacion de sobrescritura', async () => {
+  const copied = await ownerApi.copyScheduleDay({
+    employeeId: 9,
+    sourceDay: 'MONDAY',
+    targetDays: ['TUESDAY', 'WEDNESDAY'],
+    overwrite: true,
+  })
+  assert.equal(last().method, 'POST')
+  assert.equal(last().path, '/api/schedules/copy')
+  assert.deepEqual(last().query, { employeeId: '9' })
+  assert.deepEqual(last().body, {
+    sourceDay: 'MONDAY',
+    targetDays: ['TUESDAY', 'WEDNESDAY'],
+    overwrite: true,
+  })
+  assert.equal(copied.length, 2)
 })
 
 await check('extractApiError traduce los mensajes del backend', () => {

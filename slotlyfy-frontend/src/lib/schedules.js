@@ -70,3 +70,28 @@ export function shiftsOverlap(startA, endA, startB, endB) {
   if (aStart == null || aEnd == null || bStart == null || bEnd == null) return false
   return aStart < bEnd && bStart < aEnd
 }
+
+/** Valida los datos minimos para copiar turnos de un dia a otros. */
+export function validateScheduleCopy({ sourceDay, targetDays, schedules }) {
+  if (!sourceDay) return 'Elige el día que quieres copiar.'
+  if (!workingWeekdays(schedules).has(sourceDay)) {
+    return 'El día de origen no tiene turnos que copiar. Elige otro día.'
+  }
+  const targets = Array.isArray(targetDays) ? targetDays.filter(Boolean) : []
+  if (targets.length === 0) return 'Elige al menos un día destino.'
+  if (targets.includes(sourceDay)) {
+    return 'El día de origen no puede ser también destino.'
+  }
+  return null
+}
+
+/**
+ * Devuelve los dias destino (en el orden recibido) que ya tienen turnos y que
+ * por tanto se sobrescribirian al copiar. Sirve para pedir confirmacion justo
+ * antes de guardar.
+ */
+export function daysNeedingOverwrite(targetDays, schedules) {
+  const existing = workingWeekdays(schedules)
+  const list = Array.isArray(targetDays) ? targetDays : []
+  return [...new Set(list)].filter((day) => existing.has(day))
+}
