@@ -497,12 +497,11 @@ function EmployeeCard({ employee, onChanged }) {
                         {copyDayLabel(copySource)}.
                       </p>
                       <div className="mt-3 flex flex-wrap gap-2">
-                        <Button type="submit" size="sm" loading={copying}>
+                        <Button type="submit" loading={copying}>
                           Sobrescribir y copiar
                         </Button>
                         <Button
                           type="button"
-                          size="sm"
                           variant="secondary"
                           onClick={() => setCopyConfirmDays([])}
                           disabled={copying}

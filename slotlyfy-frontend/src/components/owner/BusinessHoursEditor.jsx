@@ -91,7 +91,7 @@ export default function BusinessHoursEditor({ value = [], onChange, error }) {
                           onChange={(event) =>
                             updateShift(day.value, index, 'startTime', event.target.value)
                           }
-                          className="h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-brand-500 focus:ring-4 focus:ring-brand-500/12 focus:outline-none"
+                          className="h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-base text-slate-900 focus:border-brand-500 focus:ring-4 focus:ring-brand-500/12 focus:outline-none sm:text-sm"
                         >
                           {TIME_OPTIONS.map((time) => (
                             <option key={time} value={time}>
@@ -109,7 +109,7 @@ export default function BusinessHoursEditor({ value = [], onChange, error }) {
                           onChange={(event) =>
                             updateShift(day.value, index, 'endTime', event.target.value)
                           }
-                          className="h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-brand-500 focus:ring-4 focus:ring-brand-500/12 focus:outline-none"
+                          className="h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-base text-slate-900 focus:border-brand-500 focus:ring-4 focus:ring-brand-500/12 focus:outline-none sm:text-sm"
                         >
                           {TIME_OPTIONS.map((time) => (
                             <option key={time} value={time}>
