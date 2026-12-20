@@ -236,6 +236,58 @@ class BusinessScheduleIntegrationTest {
 				.andExpect(jsonPath("$", hasSize(6)));
 	}
 
+	@Test
+	void editingBusinessShiftsInvalidatesBusinessesCache() throws Exception {
+		// Crea un negocio con un turno estructurado (V11 viaja en BusinessResponseDto,
+		// que esta cacheado bajo "businesses").
+		mockMvc.perform(post("/api/businesses")
+						.header("Authorization", bearer(owner))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"name":"Studio Cache","address":"C/ Sol 1","phone":"910000002",
+								 "category":"Peluquería","slotStepMinutes":15,
+								 "appointmentMarginMinutes":0,
+								 "shifts":[{"dayOfWeek":"MONDAY","startTime":"09:00","endTime":"14:00"}]}
+								"""))
+				.andExpect(status().isCreated());
+
+		Business businessCache = businessRepository.findAll().stream()
+				.filter(item -> "Studio Cache".equals(item.getName()))
+				.findFirst()
+				.orElseThrow();
+
+		// Primera lectura: popula el caché "businesses" (entrada id-<id>) con el turno LUNES.
+		mockMvc.perform(get("/api/businesses/{id}", businessCache.getId())
+						.header("Authorization", bearer(owner)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.shifts", hasSize(1)))
+				.andExpect(jsonPath("$.shifts[0].dayOfWeek").value("MONDAY"));
+
+		// Edicion: sustituye el turno por uno distinto (MIERCOLES).
+		// update lleva @CacheEvict(value = "businesses", allEntries = true), por lo que
+		// el turno cacheado debe invalidarse y no servirse en la siguiente lectura.
+		mockMvc.perform(patch("/api/businesses/{id}", businessCache.getId())
+						.header("Authorization", bearer(owner))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"name":"Studio Cache","address":"C/ Sol 1","phone":"910000002",
+								 "category":"Peluquería","openingHours":"09:00-20:00",
+								 "slotStepMinutes":15,"appointmentMarginMinutes":0,
+								 "shifts":[{"dayOfWeek":"WEDNESDAY","startTime":"10:00","endTime":"12:00"}]}
+								"""))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.shifts", hasSize(1)))
+				.andExpect(jsonPath("$.shifts[0].dayOfWeek").value("WEDNESDAY"));
+
+		// Segunda lectura: si el cacho no se hubiera invalidado devolveria el turno viejo
+		// (LUNES). Al estar invalidado, consulta la BD y devuelve el turno nuevo (MIERCOLES).
+		mockMvc.perform(get("/api/businesses/{id}", businessCache.getId())
+						.header("Authorization", bearer(owner)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.shifts", hasSize(1)))
+				.andExpect(jsonPath("$.shifts[0].dayOfWeek").value("WEDNESDAY"));
+	}
+
 	private String shiftBody(String day1, String start1, String end1,
 							 String day2, String start2, String end2) {
 		String second = day2 == null ? ""
