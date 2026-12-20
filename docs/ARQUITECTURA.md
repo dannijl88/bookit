@@ -83,7 +83,7 @@ bookit/
 │   │   ├── application.properties
 │   │   ├── application-dev.properties
 │   │   ├── application-prod.properties
-│   │   └── db/migration/    # V1..V4
+│   │   └── db/migration/    # V1..V11
 │   └── test/java/com/dani/bookit/
 └── slotlyfy-frontend/
     ├── src/{api,auth,components,hooks,lib,pages,routes}
@@ -229,6 +229,15 @@ o base de datos.
 
 - Spring Cache en memoria. Los listados paginados de negocios y citas usan
   `@Cacheable`; las escrituras invalidan con `@CacheEvict`.
+  - `BusinessResponseDto` incluye los turnos estructurados (`shifts`, V11) y
+    viaja en el caché `businesses` (`findById`, `findBySlug`, `findByOwner`,
+    `findByCategory`). `create`, `update`, `activate` y `deactivate` usan
+    `@CacheEvict(value = "businesses", allEntries = true)`, por lo que editar
+    los turnos del negocio invalida el caché. No es necesario ningún
+    `@CacheEvict` adicional en un endpoint dedicado de turnos.
+  - `ServiceOfferingService` (V10 / `employeeIds` de servicios) **no tiene
+    `@Cacheable`**, así que la asociación servicio–empleado no forma parte de
+    ningún DTO cacheado y no requiere `@CacheEvict`.
 - Los emails se publican como eventos y se envían después del commit
   (`@TransactionalEventListener(AFTER_COMMIT)`). Un fallo de correo no rompe la
   operación de negocio.
@@ -260,6 +269,19 @@ el token de gestión llegan en G3b.
   cliente: si la cita es de invitado, se deniega sin lanzar `NullPointerException`.
 - No hay índices sobre `guest_email`/`guest_phone`: G3a no filtra por ellos. La
   consulta antiabuso de G3b añadirá el índice que necesite junto con la consulta.
+
+- **Regla de teléfonos** (compartida por backend y frontend en `PhoneNormalizer`
+  / `src/lib/phone.js`): se aceptan números españoles (9 dígitos que empiezan
+  por 6, 7, 8 o 9, con prefijo opcional `+34` o `0034`) y números
+  internacionales con prefijo `+` seguido de 8 a 15 dígitos. Se toleran
+  espacios, puntos y guiones al escribir; se rechazan letras y cualquier otro
+  formato. Al guardar se normaliza a formato internacional sin separadores
+  (p. ej. `+34600123456`) y se aplica al teléfono del negocio, al teléfono del
+  cliente en la reserva y al teléfono de la cita manual. Los teléfonos
+  antiguos ya guardados no se modifican: si no cumplen la regla, se muestran
+  tal cual. Los inputs usan `type="tel"`, `inputMode="tel"` y
+  `autoComplete="tel"`; el backend responde `400` con código estable
+  `INVALID_PHONE` (traducido al español en el frontend).
 
 ### 4.9 Cita manual del dueño (G4)
 
@@ -432,9 +454,10 @@ aplicada.
 | `V5__business_slot_step_and_service_min_duration.sql` | G9 | `business.slot_step_minutes` (NULL o 5–120) + mínimo de duración 5; elimina el check inline de 30 de V1 por definición, sin asumir su nombre. |
 | `V6__business_public_slug.sql` | G2 | `business.slug`: backfill con `translate`/regex, sufijos por colisión, `NOT NULL` + `UNIQUE`. |
 | `V7__guest_appointments.sql` | G3a | `appointments.guest_name`, `guest_phone`, `guest_email`, `privacy_consent_at` (nullable) + check `ck_appointments_client_or_guest`. Guard con mensaje claro si hubiera citas sin cliente. |
-| `V8` (pendiente) | G3b | Hash y caducidad del token de gestión. |
-| `V9` (pendiente) | G7 | Control de recordatorios enviados. |
-| `V10` (pendiente) | G8 | Consentimiento de privacidad del usuario. |
+| `V8__business_interval_and_margin.sql` | G8 | `business.slot_step_minutes` NOT NULL default 15 + `business.appointment_margin_minutes` default 0 con check (0, 5, 10, 15, 30). |
+| `V9__appointment_service_snapshot.sql` | G7 | Columnas `service_name`, `service_duration_minutes`, `service_price` en `appointments` + backfill desde `services`. |
+| `V10__service_employees.sql` | Bloque 1 | Tabla `service_employees`: asocia cada servicio con los empleados que lo ofrece. Servicios existentes → todos los empleados del negocio (sin cambios de comportamiento). |
+| `V11__business_schedule.sql` | Bloque 2 | Tabla `business_schedule`: turnos de apertura del negocio **solo informativos** (ficha pública); la disponibilidad sigue saliendo solo del horario de cada empleado. |
 
 `spring.flyway.baseline-on-migrate=true` y `baseline-version=1` permiten que una
 base no vacía sin historial (la demo de Neon) marque la V1 como aplicada y solo
