@@ -278,7 +278,7 @@ class EmployeeScheduleCopyIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
                 .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.code").value("EMPLOYEE_NOT_FOUND"));
+                .andExpect(jsonPath("$.code").value("NOT_FOUND"));
 
         assertThat(shiftsOf(DayOfWeek.TUESDAY)).isEmpty();
     }
