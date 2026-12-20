@@ -241,6 +241,48 @@ class EmployeeScheduleCopyIntegrationTest {
         assertThat(shiftsOf(DayOfWeek.TUESDAY)).isEmpty();
     }
 
+    @Test
+    void rejectsCopyFromEmployeeOfAnotherBusiness() throws Exception {
+        seed(DayOfWeek.MONDAY, 9, 0, 14, 0);
+        // Empleado del otro negocio: el origen no pertenece al dueno autenticado.
+        Employee otherEmployee = employeeRepository.save(
+                new Employee(null, "Luis", true, businessRepository.save(
+                        new Business(null, "Otro Negocio", "C/ Otra 1", "910000003",
+                                "Peluquería", "09:00-20:00", 30, true, otherOwner, "otro-negocio")),
+                        null));
+        String body = """
+                {"sourceDay":"MONDAY","targetDays":["TUESDAY"],"overwrite":false}
+                """;
+
+        mockMvc.perform(post("/api/schedules/copy")
+                        .param("employeeId", otherEmployee.getId().toString())
+                        .header("Authorization", bearer(owner))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
+
+        assertThat(shiftsOf(DayOfWeek.TUESDAY)).isEmpty();
+    }
+
+    @Test
+    void rejectsCopyWhenEmployeeDoesNotExist() throws Exception {
+        seed(DayOfWeek.MONDAY, 9, 0, 14, 0);
+        String body = """
+                {"sourceDay":"MONDAY","targetDays":["TUESDAY"],"overwrite":false}
+                """;
+
+        mockMvc.perform(post("/api/schedules/copy")
+                        .param("employeeId", "999999")
+                        .header("Authorization", bearer(owner))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("EMPLOYEE_NOT_FOUND"));
+
+        assertThat(shiftsOf(DayOfWeek.TUESDAY)).isEmpty();
+    }
+
     private void seed(DayOfWeek day, int startHour, int startMinute,
                       int endHour, int endMinute) {
         EmployeeSchedule schedule = new EmployeeSchedule();
