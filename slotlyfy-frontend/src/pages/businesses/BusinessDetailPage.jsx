@@ -6,10 +6,6 @@ import useAsync from '../../hooks/useAsync'
 import { DAYS_OF_WEEK, getCategoryMeta } from '../../lib/domain'
 import { formatDuration, formatPrice, slotToShortTime } from '../../lib/format'
 import { formatPhoneDisplay } from '../../lib/phone'
-import {
-  formatBusinessHoursSummary,
-  shiftsForDay,
-} from '../../lib/businessHours'
 import { Card, CategoryBadge, SectionHeading, Stars } from '../../components/ui/Card'
 import { Alert, EmptyState, LoadingBlock, PageLoader } from '../../components/ui/Feedback'
 import Pagination from '../../components/ui/Pagination'
@@ -141,7 +137,7 @@ export default function BusinessDetailPage() {
                 <CategoryBadge category={business.category} className="bg-white/85" />
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-white/70 px-2.5 py-1 text-xs font-medium text-slate-600">
                   <Clock className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                  {formatBusinessHoursSummary(business.shifts, business.openingHours)}
+                  {business.openingHours}
                 </span>
               </div>
             </div>
@@ -179,36 +175,13 @@ export default function BusinessDetailPage() {
             </div>
             <div className="sm:col-span-2">
               <dt className="text-xs font-medium tracking-wide text-slate-500 uppercase">
-                Horario de apertura
+                Horario
               </dt>
               <dd className="mt-1.5 font-medium text-slate-900">
-                {business.shifts?.length ? (
-                  <ul className="grid gap-1 text-sm sm:grid-cols-2">
-                    {DAYS_OF_WEEK.map((day) => {
-                      const dayShifts = shiftsForDay(business.shifts, day.value)
-                      return (
-                        <li key={day.value} className="flex justify-between gap-3 sm:justify-start">
-                          <span className="min-w-24 text-slate-500">{day.label}</span>
-                          <span>
-                            {dayShifts.length === 0
-                              ? 'Cerrado'
-                              : dayShifts
-                                  .map(
-                                    (shift) =>
-                                      `${slotToShortTime(shift.startTime)}–${slotToShortTime(shift.endTime)}`,
-                                  )
-                                  .join(', ')}
-                          </span>
-                        </li>
-                      )
-                    })}
-                  </ul>
-                ) : (
-                  business.openingHours
-                )}
+                {business.openingHours}
               </dd>
               <p className="mt-2 text-xs text-slate-500">
-                Horario de apertura informativo. Las horas reservables dependen del horario de
+                Horario informativo. Las horas reservables dependen del horario de
                 cada profesional.
               </p>
             </div>

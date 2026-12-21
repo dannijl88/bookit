@@ -13,7 +13,6 @@ import {
   timeValueToMinutes,
   validateScheduleCopy,
 } from '../../lib/schedules'
-import { findShiftsOutsideBusinessHours } from '../../lib/businessHours'
 import { slotToShortTime } from '../../lib/format'
 import { Card } from '../../components/ui/Card'
 import Button from '../../components/ui/Button'
@@ -37,35 +36,11 @@ export default function OwnerTeamPage() {
     { immediate: Boolean(business) },
   )
 
-  const employeeIdsKey = (employees.data || []).map((item) => item.id).join(',')
-  const businessShiftsKey = JSON.stringify(business?.shifts || [])
-  const scheduleCheck = useAsync(
-    () => {
-      const team = employees.data || []
-      if (!business?.shifts?.length || team.length === 0) return Promise.resolve([])
-      return Promise.all(
-        team.map(async (employee) => ({
-          employeeId: employee.id,
-          employeeName: employee.name,
-          schedules: await ownerApi.getEmployeeSchedules(employee.id),
-        })),
-      )
-    },
-    [business?.id, businessShiftsKey, employeeIdsKey],
-    { immediate: Boolean(business && employees.data) },
-  )
-  const outsideShifts = findShiftsOutsideBusinessHours(
-    business?.shifts,
-    scheduleCheck.data || [],
-  )
-  const outsideNames = [...new Set(outsideShifts.map((item) => item.employeeName))]
-
   if (!business) return <EmptyBusinessState />
 
   const list = employees.data || []
   const refreshTeam = () => {
     employees.reload()
-    scheduleCheck.reload()
   }
   const listState = resolveListState({
     loading: employees.loading,
@@ -102,19 +77,6 @@ export default function OwnerTeamPage() {
           <p className="mt-1 text-sm text-slate-500">
             Cada profesional necesita un horario semanal para que los clientes puedan reservar.
           </p>
-
-          {outsideShifts.length > 0 && (
-            <Alert
-              tone="warning"
-              className="mt-4"
-              title="Hay turnos fuera del horario de apertura del negocio"
-            >
-              {outsideNames.join(', ')}{' '}
-              {outsideNames.length === 1 ? 'tiene' : 'tienen'} turnos que caen fuera del horario
-              de apertura visible. Puedes guardar los cambios igualmente: las horas reservables
-              salen del horario de cada profesional.
-            </Alert>
-          )}
 
           {listState === 'loading' && <LoadingBlock label="Cargando equipo…" />}
           {listState === 'error' && (

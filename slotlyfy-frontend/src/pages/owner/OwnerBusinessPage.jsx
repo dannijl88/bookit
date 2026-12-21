@@ -12,13 +12,6 @@ import { Card } from '../../components/ui/Card'
 import Button, { buttonClasses } from '../../components/ui/Button'
 import { Input, Select } from '../../components/ui/FormControls'
 import { Alert } from '../../components/ui/Feedback'
-import BusinessHoursEditor from '../../components/owner/BusinessHoursEditor'
-import {
-  formatBusinessHoursSummary,
-  normalizeBusinessShifts,
-  summarizeBusinessShifts,
-  validateBusinessShifts,
-} from '../../lib/businessHours'
 import {
   formatPhoneDisplay,
   isValidPhone,
@@ -37,7 +30,6 @@ const EMPTY = {
   openingHours: '',
   slotStepMinutes: '15',
   appointmentMarginMinutes: '0',
-  shifts: [],
 }
 
 const DETAIL_FIELDS = [
@@ -60,29 +52,16 @@ function detailsFromBusiness(business) {
     openingHours: business?.openingHours || '',
     slotStepMinutes: String(business?.slotStepMinutes ?? 15),
     appointmentMarginMinutes: String(business?.appointmentMarginMinutes ?? 0),
-    shifts: normalizeBusinessShifts(business?.shifts),
   }
 }
 
-function sameShifts(left, right) {
-  return JSON.stringify(left || []) === JSON.stringify(right || [])
-}
-
 function sameDetails(left, right) {
-  const scalarFields = DETAIL_FIELDS.filter((field) => field !== 'shifts')
+  const scalarFields = DETAIL_FIELDS
   return (
     scalarFields.every(
       (field) => String(left[field] ?? '').trim() === String(right[field] ?? '').trim(),
-    ) && sameShifts(left.shifts, right.shifts)
+    )
   )
-}
-
-function shiftsPayload(shifts) {
-  return (shifts || []).map((shift) => ({
-    dayOfWeek: shift.dayOfWeek,
-    startTime: `${shift.startTime}:00`,
-    endTime: `${shift.endTime}:00`,
-  }))
 }
 
 /**
@@ -189,13 +168,6 @@ function BusinessSummary({ business, onUpdated }) {
       !isValidPhone(initialDetails.phone)
     const phoneError = validatePhone(details.phone)
     if (phoneError && !legacyUnchanged) next.phone = phoneError
-    const hasShifts = details.shifts.length > 0
-    if (!hasShifts && !details.openingHours.trim()) {
-      next.shifts = 'Añade al menos un turno de apertura o indica el horario en texto.'
-    } else if (hasShifts) {
-      const shiftsError = validateBusinessShifts(details.shifts)
-      if (shiftsError) next.shifts = shiftsError
-    }
     setDetailErrors(next)
     return Object.keys(next).length === 0
   }
@@ -207,14 +179,11 @@ function BusinessSummary({ business, onUpdated }) {
 
     setSavingDetails(true)
     try {
-      const shifts = shiftsPayload(details.shifts)
-      const fallbackText =
-        details.openingHours.trim() || summarizeBusinessShifts(details.shifts)
       const updated = await businessApi.updateBusiness(business.id, {
         name: details.name.trim(),
         address: details.address.trim(),
         phone: normalizePhone(details.phone) ?? details.phone.trim(),
-        openingHours: fallbackText,
+        openingHours: details.openingHours.trim(),
         // La categoría no se edita aquí, pero el PATCH la exige: enviamos la actual.
         category: business.category,
         // Si el intervalo no cambia, null conserva el valor guardado (también
@@ -224,7 +193,6 @@ function BusinessSummary({ business, onUpdated }) {
             ? null
             : Number(details.slotStepMinutes),
         appointmentMarginMinutes: Number(details.appointmentMarginMinutes),
-        shifts,
         // Sin slug: renombrar no cambia el enlace público.
       })
       const next = detailsFromBusiness(updated)
@@ -348,25 +316,16 @@ function BusinessSummary({ business, onUpdated }) {
               placeholder="600 123 456"
               required
             />
-            {details.shifts.length === 0 && (
-              <Input
-                label="Horario en texto (respaldo)"
-                value={details.openingHours}
-                onChange={updateDetail('openingHours')}
-                error={detailErrors.openingHours}
-                placeholder="09:00-18:00"
-              />
-            )}
+            <Input
+              label="Horario"
+              type="text"
+              value={details.openingHours}
+              onChange={updateDetail('openingHours')}
+              error={detailErrors.openingHours}
+              placeholder="09:00-18:00"
+              required
+            />
           </div>
-
-          <BusinessHoursEditor
-            value={details.shifts}
-            onChange={(shifts) => {
-              setDetails((current) => ({ ...current, shifts }))
-              setDetailErrors((current) => ({ ...current, shifts: undefined }))
-            }}
-            error={detailErrors.shifts}
-          />
 
           <Select
             label="Cada cuánto se ofrecen horas"
@@ -440,14 +399,7 @@ function BusinessSummary({ business, onUpdated }) {
           <dl className="grid gap-5 sm:grid-cols-2">
             <Detail label="Dirección" value={business.address} />
             <Detail label="Teléfono" value={formatPhoneDisplay(business.phone)} />
-            <Detail
-              label="Horario de apertura"
-              value={
-                business.shifts?.length
-                  ? formatBusinessHoursSummary(business.shifts, business.openingHours)
-                  : business.openingHours
-              }
-            />
+            <Detail label="Horario" value={business.openingHours} />
             <Detail
               label="Cada cuánto se ofrecen horas"
               value={`${business.slotStepMinutes ?? 15} min`}
@@ -584,12 +536,6 @@ function CreateBusinessForm({ onCreated }) {
     const phoneError = validatePhone(form.phone)
     if (phoneError) next.phone = phoneError
     if (!form.category) next.category = 'Elige la categoría del negocio.'
-    if (form.shifts.length === 0) {
-      next.shifts = 'Añade al menos un turno de apertura para mostrar el horario.'
-    } else {
-      const shiftsError = validateBusinessShifts(form.shifts)
-      if (shiftsError) next.shifts = shiftsError
-    }
     setErrors(next)
     return Object.keys(next).length === 0
   }
@@ -606,10 +552,9 @@ function CreateBusinessForm({ onCreated }) {
         address: form.address.trim(),
         phone: normalizePhone(form.phone),
         category: form.category,
-        openingHours: summarizeBusinessShifts(form.shifts),
+        openingHours: form.openingHours,
         slotStepMinutes: Number(form.slotStepMinutes),
         appointmentMarginMinutes: Number(form.appointmentMarginMinutes),
-        shifts: shiftsPayload(form.shifts),
       }
       const created = await businessApi.createBusiness(payload)
       toast.success('¡Negocio creado! Ya puedes añadir servicios y equipo.')
@@ -670,16 +615,16 @@ function CreateBusinessForm({ onCreated }) {
               placeholder="600 123 456"
               required
             />
+            <Input
+              label="Horario"
+              type="text"
+              value={form.openingHours}
+              onChange={update('openingHours')}
+              error={errors.openingHours}
+              placeholder="09:00-18:00"
+              required
+            />
           </div>
-
-          <BusinessHoursEditor
-            value={form.shifts}
-            onChange={(shifts) => {
-              setForm((current) => ({ ...current, shifts }))
-              setErrors((current) => ({ ...current, shifts: undefined }))
-            }}
-            error={errors.shifts}
-          />
 
           <Select
             label="Categoría"
@@ -749,17 +694,17 @@ function CreateBusinessForm({ onCreated }) {
           <h3 className="text-sm font-bold text-slate-900">Siguientes pasos</h3>
           <ol className="mt-3 space-y-2.5 text-sm text-slate-600">
             {[
-              'Añade tus servicios con precio y duración.',
-              'Registra a tu equipo y su horario semanal.',
-              'Gestiona las citas que lleguen desde la web.',
-            ].map((text, index) => (
-              <li key={text} className="flex gap-3">
-                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-100 text-xs font-bold text-brand-700">
-                  {index + 1}
-                </span>
-                {text}
-              </li>
-            ))}
+                'Añade tus servicios con precio y duración.',
+                'Registra a tu equipo y su horario semanal.',
+                'Gestiona las citas que lleguen desde la web.',
+              ].map((text, index) => (
+                <li key={text} className="flex gap-3">
+                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-100 text-xs font-bold text-brand-700">
+                    {index + 1}
+                  </span>
+                  {text}
+                </li>
+              ))}
           </ol>
           {user?.name && (
             <p className="mt-4 border-t border-slate-100 pt-3 text-xs text-slate-500">
