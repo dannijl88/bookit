@@ -173,18 +173,6 @@ export default function BusinessDetailPage() {
                 {employeeList.length === 1 ? 'profesional' : 'profesionales'}
               </dd>
             </div>
-            <div className="sm:col-span-2">
-              <dt className="text-xs font-medium tracking-wide text-slate-500 uppercase">
-                Horario
-              </dt>
-              <dd className="mt-1.5 font-medium text-slate-900">
-                {business.openingHours}
-              </dd>
-              <p className="mt-2 text-xs text-slate-500">
-                Horario informativo. Las horas reservables dependen del horario de
-                cada profesional.
-              </p>
-            </div>
           </dl>
 
           <div className="lg:text-right">
