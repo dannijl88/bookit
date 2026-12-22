@@ -331,7 +331,7 @@ function BusinessSummary({ business, onUpdated }) {
             label="Cada cuánto se ofrecen horas"
             value={details.slotStepMinutes}
             onChange={updateDetail('slotStepMinutes')}
-            hint="Cada cuántos minutos pueden empezar las citas. Con 15 se ofrecen las 09:00, 09:15, 09:30… Por ejemplo, un servicio de 30 minutos puede empezar cada 15 minutos. Por defecto, 15 minutos."
+            hint="Cada cuántos minutos pueden empezar las citas. Ejemplo: con 15 min, un servicio de 30 min puede empezar a las 09:00, 09:15, 09:30…"
           >
             {SLOT_STEP_OPTIONS.map((value) => (
               <option key={value} value={value}>
@@ -354,7 +354,7 @@ function BusinessSummary({ business, onUpdated }) {
                 label="Descanso entre citas"
                 value={details.appointmentMarginMinutes}
                 onChange={updateDetail('appointmentMarginMinutes')}
-                hint="Minutos libres después de cada cita antes de que empiece la siguiente. Con 0, la próxima puede empezar justo al terminar. Por ejemplo, con un servicio de 30 minutos y 10 de descanso, la siguiente puede empezar 40 minutos después. Por defecto, 0 minutos."
+                hint="Tiempo libre entre citas. Ejemplo: servicio de 30 min + 10 min de descanso = la siguiente cita empieza 40 min después. Con 0 no hay descanso."
               >
                 {MARGIN_OPTIONS.map((value) => (
                   <option key={value} value={value}>
@@ -369,11 +369,6 @@ function BusinessSummary({ business, onUpdated }) {
               </Select>
             </div>
           </details>
-
-          <p className="text-xs leading-relaxed text-slate-500">
-            «Cada cuánto se ofrecen horas» decide cada cuánto pueden empezar las citas;
-            «Descanso entre citas» deja tiempo libre entre una cita y la siguiente.
-          </p>
 
           <p className="text-xs text-slate-500">
             Categoría: <strong className="text-slate-700">{business.category}</strong>. No se
@@ -646,7 +641,7 @@ function CreateBusinessForm({ onCreated }) {
             label="Cada cuánto se ofrecen horas"
             value={form.slotStepMinutes}
             onChange={update('slotStepMinutes')}
-            hint="Cada cuántos minutos pueden empezar las citas. Con 15 se ofrecen las 09:00, 09:15, 09:30… Por ejemplo, un servicio de 30 minutos puede empezar cada 15 minutos. Por defecto, 15 minutos."
+            hint="Cada cuántos minutos pueden empezar las citas. Ejemplo: con 15 min, un servicio de 30 min puede empezar a las 09:00, 09:15, 09:30…"
           >
             {SLOT_STEP_OPTIONS.map((value) => (
               <option key={value} value={value}>
@@ -664,7 +659,7 @@ function CreateBusinessForm({ onCreated }) {
                 label="Descanso entre citas"
                 value={form.appointmentMarginMinutes}
                 onChange={update('appointmentMarginMinutes')}
-                hint="Minutos libres después de cada cita antes de que empiece la siguiente. Con 0, la próxima puede empezar justo al terminar. Por ejemplo, con un servicio de 30 minutos y 10 de descanso, la siguiente puede empezar 40 minutos después. Por defecto, 0 minutos."
+                hint="Tiempo libre entre citas. Ejemplo: servicio de 30 min + 10 min de descanso = la siguiente cita empieza 40 min después. Con 0 no hay descanso."
               >
                 {MARGIN_OPTIONS.map((value) => (
                   <option key={value} value={value}>
