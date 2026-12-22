@@ -346,47 +346,59 @@ function EmployeeCard({ employee, onChanged }) {
                 }
 
                 return (
-                  <li
+                                    <li
                     key={day.value}
-                    className="flex flex-col items-start gap-2 w-full border-b border-slate-100 py-2 sm:flex-row sm:items-center"
+                    className="flex flex-col items-start gap-2 w-full border-b border-slate-100 py-3"
                   >
-                    <div className="flex flex-wrap items-start gap-2 w-full min-w-0 sm:flex-1 sm:items-center">
-                      <span className="min-w-[80px] text-sm font-medium text-slate-700">{day.label}</span>
-                      {shifts.length === 0 ? (
-                        <span className="text-xs text-slate-400">Sin turnos</span>
-                      ) : (
-                        <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-                        {shifts.map((item) => (
-                          <button
-                            key={item.id}
-                            type="button"
-                            onClick={() => removeShift(item)}
-                            title="Eliminar turno"
-                            aria-label={`Eliminar turno ${slotToShortTime(item.startTime)}–${slotToShortTime(item.endTime)}`}
-                            className="whitespace-nowrap group inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-brand-50 px-3 py-1.5 text-xs font-semibold text-brand-700 transition hover:bg-rose-50 hover:text-rose-600"
-                          >
-                            {slotToShortTime(item.startTime)}–{slotToShortTime(item.endTime)}
-                            <X
-                              className="shrink-0 h-4 w-4 opacity-60 transition group-hover:opacity-100"
-                              strokeWidth={1.75}
-                              aria-hidden="true"
-                            />
-                          </button>
-                        ))}
-                      </div>
-                      )}
+                    {/* Línea 1: nombre del día + botón añadir */}
+                    <div className="flex items-center justify-between w-full min-w-0">
+                      <span className="min-w-[80px] text-sm font-medium text-slate-700">
+                        {day.label}
+                      </span>
                       {!isEditing && (
                         <button
                           type="button"
                           onClick={() => openShiftForm(day.value)}
-                          className="whitespace-nowrap shrink-0 inline-flex h-11 w-11 rounded-lg bg-white px-2 py-1.5 text-xs font-medium text-brand-700 border border-slate-300 transition hover:bg-brand-50 hover:text-brand-800 hover:border-brand-300 sm:px-3 sm:py-1.5 sm:text-xs sm:min-w-auto sm:w-auto"
+                          className="whitespace-nowrap shrink-0 inline-flex h-11 items-center justify-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-medium text-brand-700 border border-slate-300 transition hover:bg-brand-50 hover:text-brand-800 hover:border-brand-300"
                           aria-label={`Añadir turno de ${day.label}`}
                         >
-                          <span className="block sm:hidden">+</span>
-                          <span className="hidden sm:inline flex items-center gap-1">+ Añadir turno</span>
+                          + Añadir turno
                         </button>
                       )}
                     </div>
+
+                    {/* Línea 2: chips de turno o "Sin turnos" */}
+                    <div className="flex flex-wrap gap-2 min-w-0">
+                      {shifts.length === 0 ? (
+                        <span
+                          className="min-h-11 inline-flex items-center gap-1.5 px-3 py-1.5 text-xs text-slate-400 whitespace-nowrap"
+                        >
+                          Sin turnos
+                        </span>
+                      ) : (
+                        <>
+                          {shifts.map((item) => (
+                            <button
+                              key={item.id}
+                              type="button"
+                              onClick={() => removeShift(item)}
+                              title="Eliminar turno"
+                              aria-label={`Eliminar turno ${slotToShortTime(item.startTime)}–${slotToShortTime(item.endTime)}`}
+                              className="whitespace-nowrap shrink-0 group inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-brand-50 px-3 py-1.5 text-xs font-semibold text-brand-700 transition hover:bg-rose-50 hover:text-rose-600"
+                            >
+                              {slotToShortTime(item.startTime)}–{slotToShortTime(item.endTime)}
+                              <X
+                                className="shrink-0 h-4 w-4 opacity-60 transition group-hover:opacity-100"
+                                strokeWidth={1.75}
+                                aria-hidden="true"
+                              />
+                            </button>
+                          ))}
+                        </>
+                      )}
+                    </div>
+
+                    {/* Formulario de añadir turno si está abierto */}
                     {isEditing ? (
                       <div className="mt-2 flex flex-col items-start gap-2 w-full bg-slate-50 rounded-lg p-3">
                         <div className="flex flex-wrap items-start gap-2 w-full min-w-0">
@@ -397,12 +409,12 @@ function EmployeeCard({ employee, onChanged }) {
                               onChange={updateShift('startTime')}
                               size="xs"
                             >
-                            {TIME_OPTIONS.map((time) => (
-                              <option key={time} value={time}>
-                                {time}
-                              </option>
-                            ))}
-                          </Select>
+                              {TIME_OPTIONS.map((time) => (
+                                <option key={time} value={time}>
+                                  {time}
+                                </option>
+                              ))}
+                            </Select>
                           </div>
                           <div className="min-w-0 flex-1">
                             <Select
@@ -411,12 +423,12 @@ function EmployeeCard({ employee, onChanged }) {
                               onChange={updateShift('endTime')}
                               size="xs"
                             >
-                            {TIME_OPTIONS.map((time) => (
-                              <option key={time} value={time}>
-                                {time}
-                              </option>
-                            ))}
-                          </Select>
+                              {TIME_OPTIONS.map((time) => (
+                                <option key={time} value={time}>
+                                  {time}
+                                </option>
+                              ))}
+                            </Select>
                           </div>
                         </div>
                         {dayShiftValidation && (
