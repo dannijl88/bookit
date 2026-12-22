@@ -348,9 +348,9 @@ function EmployeeCard({ employee, onChanged }) {
                 return (
                   <li
                     key={day.value}
-                    className="flex flex-col items-start gap-2 w-full border-b border-slate-100 py-2"
+                    className="flex flex-col items-start gap-2 w-full border-b border-slate-100 py-2 sm:flex-row sm:items-center"
                   >
-                    <div className="flex items-center gap-4 w-full min-w-0">
+                    <div className="flex flex-wrap items-start gap-1.5 w-full min-w-0 sm:flex-1 sm:items-center">
                       <span className="min-w-[80px] text-sm font-medium text-slate-700">{day.label}</span>
                       {shifts.length === 0 ? (
                         <span className="text-xs text-slate-400">Sin turnos</span>
@@ -363,11 +363,11 @@ function EmployeeCard({ employee, onChanged }) {
                             onClick={() => removeShift(item)}
                             title="Eliminar turno"
                             aria-label={`Eliminar turno ${slotToShortTime(item.startTime)}–${slotToShortTime(item.endTime)}`}
-                            className="group inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-brand-50 px-3 py-1.5 text-xs font-semibold text-brand-700 transition hover:bg-rose-50 hover:text-rose-600"
+                            className="whitespace-nowrap group inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-brand-50 px-3 py-1.5 text-xs font-semibold text-brand-700 transition hover:bg-rose-50 hover:text-rose-600"
                           >
                             {slotToShortTime(item.startTime)}–{slotToShortTime(item.endTime)}
                             <X
-                              className="h-4 w-4 opacity-60 transition group-hover:opacity-100"
+                              className="shrink-0 h-4 w-4 opacity-60 transition group-hover:opacity-100"
                               strokeWidth={1.75}
                               aria-hidden="true"
                             />
@@ -379,7 +379,7 @@ function EmployeeCard({ employee, onChanged }) {
                         <button
                           type="button"
                           onClick={() => openShiftForm(day.value)}
-                          className="inline-flex h-11 items-center justify-center gap-1.5 rounded-lg bg-white px-2 py-1.5 text-xs font-medium text-brand-700 border border-slate-300 transition hover:bg-brand-50 hover:text-brand-800 hover:border-brand-300"
+                          className="whitespace-nowrap shrink-0 inline-flex h-11 items-center justify-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-medium text-brand-700 border border-slate-300 transition hover:bg-brand-50 hover:text-brand-800 hover:border-brand-300 sm:px-2"
                           aria-label={`Añadir turno de ${day.label}`}
                         >
                           + Añadir turno
