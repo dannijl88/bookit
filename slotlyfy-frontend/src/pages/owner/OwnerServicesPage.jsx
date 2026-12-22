@@ -237,9 +237,8 @@ export default function OwnerServicesPage() {
         )}
 
         <Alert tone="info" className="mt-5">
-          <code className="text-xs">GET /api/businesses/{'{id}'}/services</code> sólo devuelve los
-          servicios activos, así que un servicio desactivado deja de listarse aquí. Para volver a
-          ofrecerlo hay que reactivarlo desde la base de datos o volver a crearlo.
+          Al desactivar un servicio deja de verse en la ficha pública y no admite reservas
+          nuevas. Las citas ya reservadas se mantienen.
         </Alert>
       </div>
 
