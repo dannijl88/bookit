@@ -154,6 +154,7 @@ function EmployeeCard({ employee, onChanged }) {
   const [copyConfirmDays, setCopyConfirmDays] = useState([])
   const [copyError, setCopyError] = useState(null)
   const [copying, setCopying] = useState(false)
+  const [copyExpanded, setCopyExpanded] = useState(false)
 
   const schedules = useAsync(
     () => ownerApi.getEmployeeSchedules(employee.id),
@@ -380,7 +381,12 @@ function EmployeeCard({ employee, onChanged }) {
             </ul>
           )}
 
-          {!schedules.loading && !schedules.errorMessage && (
+          {!schedules.loading && !schedules.errorMessage && !copyExpanded && (
+            <Button variant="ghost" size="sm" onClick={() => setCopyExpanded(true)}>
+              Copiar horario de un día a otros días
+            </Button>
+          )}
+          {!schedules.loading && !schedules.errorMessage && copyExpanded && (
             <div className="mt-5 border-t border-slate-100 pt-5">
               <h4 className="text-sm font-semibold text-slate-800">
                 Copiar un día a otros días
