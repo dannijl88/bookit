@@ -288,7 +288,7 @@ function EmployeeCard({ employee, onChanged }) {
 
   return (
     <Card className="p-5 sm:p-6">
-      <div className="flex flex-wrap items-center gap-4">
+      <div className="flex flex-wrap items-start gap-4">
         <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-100 text-base font-bold text-brand-700">
           {employee.name.charAt(0).toUpperCase()}
         </span>
@@ -302,7 +302,7 @@ function EmployeeCard({ employee, onChanged }) {
                 }`}
           </p>
         </div>
-        <Button variant="secondary" size="xs" onClick={toggleActive} loading={busy}>
+        <Button className="shrink-0" variant="secondary" size="xs" onClick={toggleActive} loading={busy}>
           {employee.active ? 'Desactivar' : 'Activar'}
         </Button>
       </div>
@@ -348,13 +348,14 @@ function EmployeeCard({ employee, onChanged }) {
                 return (
                   <li
                     key={day.value}
-                    className="flex items-start gap-4 border-b border-slate-100 py-2"
+                    className="flex flex-col items-start gap-2 w-full border-b border-slate-100 py-2"
                   >
-                    <span className="min-w-[80px] text-sm font-medium text-slate-700">{day.label}</span>
-                    {shifts.length === 0 ? (
-                      <span className="text-xs text-slate-400">Sin turnos</span>
-                    ) : (
-                      <div className="flex flex-wrap items-center gap-1.5">
+                    <div className="flex items-center gap-4 w-full min-w-0">
+                      <span className="min-w-[80px] text-sm font-medium text-slate-700">{day.label}</span>
+                      {shifts.length === 0 ? (
+                        <span className="text-xs text-slate-400">Sin turnos</span>
+                      ) : (
+                        <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                         {shifts.map((item) => (
                           <button
                             key={item.id}
@@ -373,34 +374,49 @@ function EmployeeCard({ employee, onChanged }) {
                           </button>
                         ))}
                       </div>
-                    )}
+                      )}
+                      {!isEditing && (
+                        <button
+                          type="button"
+                          onClick={() => openShiftForm(day.value)}
+                          className="inline-flex h-11 items-center justify-center gap-1.5 rounded-lg bg-white px-2 py-1.5 text-xs font-medium text-brand-700 border border-slate-300 transition hover:bg-brand-50 hover:text-brand-800 hover:border-brand-300"
+                          aria-label={`Añadir turno de ${day.label}`}
+                        >
+                          + Añadir turno
+                        </button>
+                      )}
+                    </div>
                     {isEditing ? (
-                      <div className="mt-2 flex flex-wrap items-start gap-2 w-full bg-slate-50 rounded-lg p-3">
-                        <div className="flex items-center gap-2">
-                          <Select
-                            label="Desde"
-                            value={shift.startTime}
-                            onChange={updateShift('startTime')}
-                            size="xs"
-                          >
+                      <div className="mt-2 flex flex-col items-start gap-2 w-full bg-slate-50 rounded-lg p-3">
+                        <div className="flex flex-wrap items-start gap-2 w-full min-w-0">
+                          <div className="min-w-0 flex-1">
+                            <Select
+                              label="Desde"
+                              value={shift.startTime}
+                              onChange={updateShift('startTime')}
+                              size="xs"
+                            >
                             {TIME_OPTIONS.map((time) => (
                               <option key={time} value={time}>
                                 {time}
                               </option>
                             ))}
                           </Select>
-                          <Select
-                            label="Hasta"
-                            value={shift.endTime}
-                            onChange={updateShift('endTime')}
-                            size="xs"
-                          >
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <Select
+                              label="Hasta"
+                              value={shift.endTime}
+                              onChange={updateShift('endTime')}
+                              size="xs"
+                            >
                             {TIME_OPTIONS.map((time) => (
                               <option key={time} value={time}>
                                 {time}
                               </option>
                             ))}
                           </Select>
+                          </div>
                         </div>
                         {dayShiftValidation && (
                           <p className="mt-1 w-full text-xs font-medium text-rose-600" role="status">
@@ -412,7 +428,7 @@ function EmployeeCard({ employee, onChanged }) {
                             {shiftError}
                           </p>
                         )}
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-start gap-2 w-full min-w-0">
                           <Button
                             type="button"
                             variant="soft"
@@ -458,16 +474,7 @@ function EmployeeCard({ employee, onChanged }) {
                           </Button>
                         </div>
                       </div>
-                    ) : (
-                      <button
-                            type="button"
-                            onClick={() => openShiftForm(day.value)}
-                            className="inline-flex h-11 items-center justify-center gap-1.5 rounded-lg bg-white px-2 py-1.5 text-xs font-medium text-brand-700 border border-slate-300 transition hover:bg-brand-50 hover:text-brand-800 hover:border-brand-300"
-                            aria-label={`Añadir turno de ${day.label}`}
-                          >
-                            + Añadir turno
-                          </button>
-                    )}
+                    ) : null}
                   </li>
                 )
               })}
