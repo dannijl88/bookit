@@ -350,7 +350,7 @@ function EmployeeCard({ employee, onChanged }) {
                     key={day.value}
                     className="flex flex-col items-start gap-2 w-full border-b border-slate-100 py-2 sm:flex-row sm:items-center"
                   >
-                    <div className="flex flex-wrap items-start gap-1.5 w-full min-w-0 sm:flex-1 sm:items-center">
+                    <div className="flex flex-wrap items-start gap-2 w-full min-w-0 sm:flex-1 sm:items-center">
                       <span className="min-w-[80px] text-sm font-medium text-slate-700">{day.label}</span>
                       {shifts.length === 0 ? (
                         <span className="text-xs text-slate-400">Sin turnos</span>
@@ -379,10 +379,11 @@ function EmployeeCard({ employee, onChanged }) {
                         <button
                           type="button"
                           onClick={() => openShiftForm(day.value)}
-                          className="whitespace-nowrap shrink-0 inline-flex h-11 items-center justify-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-medium text-brand-700 border border-slate-300 transition hover:bg-brand-50 hover:text-brand-800 hover:border-brand-300 sm:px-2"
+                          className="whitespace-nowrap shrink-0 inline-flex h-11 w-11 rounded-lg bg-white px-2 py-1.5 text-xs font-medium text-brand-700 border border-slate-300 transition hover:bg-brand-50 hover:text-brand-800 hover:border-brand-300 sm:px-3 sm:py-1.5 sm:text-xs sm:min-w-auto sm:w-auto"
                           aria-label={`Añadir turno de ${day.label}`}
                         >
-                          + Añadir turno
+                          <span className="block sm:hidden">+</span>
+                          <span className="hidden sm:inline flex items-center gap-1">+ Añadir turno</span>
                         </button>
                       )}
                     </div>
