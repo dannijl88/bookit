@@ -342,7 +342,7 @@ function EmployeeCard({ employee, onChanged }) {
           )}
 
           {!schedules.loading && (
-            <ul className="grid gap-1 sm:grid-cols-2">
+            <ul className="grid gap-1">
               {DAYS_OF_WEEK.map((day) => {
                 const shifts = grouped.get(day.value) || []
                 return (
