@@ -318,7 +318,7 @@ function EmployeeCard({ employee, onChanged }) {
           )}
 
           {!schedules.loading && (
-            <ul className="grid gap-1">
+            <ul className="flex flex-col gap-1">
               {DAYS_OF_WEEK.map((day) => {
                 const shifts = grouped.get(day.value) || []
                 const isEditing = editingShiftDay === day.value
@@ -348,13 +348,13 @@ function EmployeeCard({ employee, onChanged }) {
                 return (
                   <li
                     key={day.value}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-sm"
+                    className="flex items-start gap-4 border-b border-slate-100 py-2"
                   >
-                    <span className="font-medium text-slate-700">{day.label}</span>
+                    <span className="min-w-[80px] text-sm font-medium text-slate-700">{day.label}</span>
                     {shifts.length === 0 ? (
-                      <span className="text-xs text-slate-400">—</span>
+                      <span className="text-xs text-slate-400">Sin turnos</span>
                     ) : (
-                      <span className="flex flex-wrap justify-end gap-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         {shifts.map((item) => (
                           <button
                             key={item.id}
@@ -372,11 +372,11 @@ function EmployeeCard({ employee, onChanged }) {
                             />
                           </button>
                         ))}
-                      </span>
+                      </div>
                     )}
                     {isEditing ? (
-                      <div className="mt-2 flex flex-wrap items-start gap-2 w-full">
-                        <div className="grid grid-cols-2 gap-2">
+                      <div className="mt-2 flex flex-wrap items-start gap-2 w-full bg-slate-50 rounded-lg p-3">
+                        <div className="flex items-center gap-2">
                           <Select
                             label="Desde"
                             value={shift.startTime}
@@ -402,15 +402,17 @@ function EmployeeCard({ employee, onChanged }) {
                             ))}
                           </Select>
                         </div>
-                        {shiftError && (
-                          <p className="text-xs font-medium text-rose-600" role="alert">{shiftError}</p>
-                        )}
                         {dayShiftValidation && (
-                          <p className="text-xs font-medium text-rose-600" role="status">
+                          <p className="mt-1 w-full text-xs font-medium text-rose-600" role="status">
                             {dayShiftValidation}
                           </p>
                         )}
-                        <div className="flex gap-2">
+                        {shiftError && (
+                          <p className="mt-1 w-full text-xs font-medium text-rose-600" role="alert">
+                            {shiftError}
+                          </p>
+                        )}
+                        <div className="flex items-center gap-2">
                           <Button
                             type="button"
                             variant="soft"
@@ -458,13 +460,13 @@ function EmployeeCard({ employee, onChanged }) {
                       </div>
                     ) : (
                       <button
-                        type="button"
-                        onClick={() => openShiftForm(day.value)}
-                        className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-slate-400 transition hover:bg-brand-50 hover:text-brand-700"
-                        aria-label={`Añadir turno de ${day.label}`}
-                      >
-                        <span className="h-4 w-4" aria-hidden="true">+</span>
-                      </button>
+                            type="button"
+                            onClick={() => openShiftForm(day.value)}
+                            className="inline-flex h-11 items-center justify-center gap-1.5 rounded-lg bg-white px-2 py-1.5 text-xs font-medium text-brand-700 border border-slate-300 transition hover:bg-brand-50 hover:text-brand-800 hover:border-brand-300"
+                            aria-label={`Añadir turno de ${day.label}`}
+                          >
+                            + Añadir turno
+                          </button>
                     )}
                   </li>
                 )
@@ -478,7 +480,7 @@ function EmployeeCard({ employee, onChanged }) {
             </Button>
           )}
           {!schedules.loading && !schedules.errorMessage && copyExpanded && (
-            <div className="mt-5 border-t border-slate-100 pt-5">
+            <div className="mt-5 border border-slate-200 rounded-lg p-4">
               <h4 className="text-sm font-semibold text-slate-800">
                 Copiar un día a otros días
               </h4>
